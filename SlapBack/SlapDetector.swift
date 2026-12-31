@@ -1,6 +1,6 @@
 import Foundation
 
-enum SlapIntensity: Int, Comparable {
+enum SlapIntensity: Int, Comparable, CaseIterable, Codable, Sendable {
     case light = 1
     case medium = 2
     case hard = 3
@@ -18,73 +18,231 @@ enum SlapIntensity: Int, Comparable {
         case .extreme: return "Extreme"
         }
     }
+
+    var simulatedMagnitude: Double {
+        switch self {
+        case .light: return 0.12
+        case .medium: return 0.28
+        case .hard: return 0.62
+        case .extreme: return 1.15
+        }
+    }
 }
 
-struct SlapEvent {
+struct SlapEvent: Sendable {
     let intensity: SlapIntensity
     let magnitude: Double
     let timestamp: TimeInterval
+    let isSimulated: Bool
+
+    init(intensity: SlapIntensity, magnitude: Double, timestamp: TimeInterval, isSimulated: Bool = false) {
+        self.intensity = intensity
+        self.magnitude = magnitude
+        self.timestamp = timestamp
+        self.isSimulated = isSimulated
+    }
 }
 
-/// STA/LTA impact detector with arming logic and thread-safe access.
-final class SlapDetector {
-    var sensitivity: Double = 0.2 {
-        didSet { updateThresholdsSafe() }
+struct DetectorSnapshot: Sendable {
+    let ratio: Double
+    let deviation: Double
+    let threshold: Double
+    let baseline: Double
+    let isArmed: Bool
+}
+
+/// Fixed-capacity ring buffer with exact sum computation (zero floating-point drift, O(1) push).
+private struct FixedRingBuffer {
+    private var storage: [Double]
+    private var writeIndex: Int = 0
+    private(set) var count: Int = 0
+    let capacity: Int
+
+    init(capacity: Int) {
+        self.capacity = max(1, capacity)
+        self.storage = [Double](repeating: 0, count: max(1, capacity))
     }
 
-    private func updateThresholdsSafe() {
-        // Try lock to avoid deadlock if called while processSample holds the lock
-        guard lock.try() else {
-            // If locked, the next processSample call will pick up the new sensitivity
-            return
+    mutating func append(_ value: Double) {
+        storage[writeIndex] = value
+        writeIndex = (writeIndex + 1) % capacity
+        if count < capacity {
+            count += 1
         }
-        updateThresholds()
-        lock.unlock()
     }
-    var cooldown: TimeInterval = 0.7
-    var onSlap: ((SlapEvent) -> Void)?
 
-    // Auto-calibration: track recent magnitudes to adapt
-    var autoCalibrate: Bool = false
+    mutating func removeAll() {
+        writeIndex = 0
+        count = 0
+    }
+
+    var mean: Double {
+        guard count > 0 else { return 0 }
+        var sum = 0.0
+        for i in 0..<count {
+            sum += storage[i]
+        }
+        return sum / Double(count)
+    }
+}
+
+/// STA/LTA impact detector with hysteresis arming, drift-free ring buffers, and full lock safety.
+final class SlapDetector {
+    private let lock = NSLock()
+
+    private var _sensitivity: Double = 0.2
+    private var _cooldown: TimeInterval = 0.7
+    private var _autoCalibrate: Bool = false
+    private var _onSlap: ((SlapEvent) -> Void)?
+    private var _onAutoCalibrated: ((Double) -> Void)?
+
     private var recentMagnitudes: [Double] = []
     private let autoCalWindow = 50
 
-    // Debug: expose current STA/LTA ratio for visualizer
-    private(set) var currentRatio: Double = 0
-    private(set) var currentDeviation: Double = 0
-    private(set) var currentThreshold: Double = 0
-
-    private let lock = NSLock()
+    private var _currentRatio: Double = 0
+    private var _currentDeviation: Double = 0
+    private var _currentThreshold: Double = 10.2
 
     private let staWindowSize: Int = 5
     private let ltaWindowSize: Int = 75
-    private var staBuffer: [Double] = []
-    private var ltaBuffer: [Double] = []
-    private var staSum: Double = 0
-    private var ltaSum: Double = 0
+    private var staBuffer: FixedRingBuffer
+    private var ltaBuffer: FixedRingBuffer
     private var baselineMag: Double = 1.0
+    private var hasSeededBaseline: Bool = false
     private let baselineAlpha: Double = 0.002
 
-    private var staLtaThreshold: Double = 5.0
+    private var staLtaThreshold: Double = 10.2
     private var offThreshold: Double = 1.5
-    private var minDeviation: Double = 0.08
-    private var lastDetectionTime: TimeInterval = 0
+    private var minDeviation: Double = 0.21
+    private var lastDetectionTime: TimeInterval = -Double.greatestFiniteMagnitude
     private var sampleCount: Int = 0
-    private let warmupSamples: Int = 12
+    private let minLtaFill: Int = 37
     private var isArmed: Bool = true
 
     private let lightThreshold: Double = 0.15
-    private let mediumThreshold: Double = 0.4
-    private let hardThreshold: Double = 0.8
+    private let mediumThreshold: Double = 0.40
+    private let hardThreshold: Double = 0.80
 
-    init() { updateThresholds() }
+    var sensitivity: Double {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _sensitivity
+        }
+        set {
+            lock.lock()
+            _sensitivity = max(0.0, min(1.0, newValue))
+            updateThresholdsLocked()
+            lock.unlock()
+        }
+    }
 
-    func processSample(_ sample: AccelerometerSample) {
+    var cooldown: TimeInterval {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _cooldown
+        }
+        set {
+            lock.lock()
+            _cooldown = max(0.05, newValue)
+            lock.unlock()
+        }
+    }
+
+    var autoCalibrate: Bool {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _autoCalibrate
+        }
+        set {
+            lock.lock()
+            _autoCalibrate = newValue
+            if !newValue {
+                recentMagnitudes.removeAll(keepingCapacity: true)
+            }
+            lock.unlock()
+        }
+    }
+
+    var onSlap: ((SlapEvent) -> Void)? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _onSlap
+        }
+        set {
+            lock.lock()
+            _onSlap = newValue
+            lock.unlock()
+        }
+    }
+
+    var onAutoCalibrated: ((Double) -> Void)? {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _onAutoCalibrated
+        }
+        set {
+            lock.lock()
+            _onAutoCalibrated = newValue
+            lock.unlock()
+        }
+    }
+
+    var currentRatio: Double {
         lock.lock()
         defer { lock.unlock() }
+        return _currentRatio
+    }
 
+    var currentDeviation: Double {
+        lock.lock()
+        defer { lock.unlock() }
+        return _currentDeviation
+    }
+
+    var currentThreshold: Double {
+        lock.lock()
+        defer { lock.unlock() }
+        return _currentThreshold
+    }
+
+    init() {
+        self.staBuffer = FixedRingBuffer(capacity: staWindowSize)
+        self.ltaBuffer = FixedRingBuffer(capacity: ltaWindowSize)
+        updateThresholdsLocked()
+    }
+
+    func snapshot() -> DetectorSnapshot {
+        lock.lock()
+        defer { lock.unlock() }
+        return DetectorSnapshot(
+            ratio: _currentRatio,
+            deviation: _currentDeviation,
+            threshold: _currentThreshold,
+            baseline: baselineMag,
+            isArmed: isArmed
+        )
+    }
+
+    func processSample(_ sample: AccelerometerSample) {
+        var detectedEvent: SlapEvent?
+        var slapCallback: ((SlapEvent) -> Void)?
+        var adaptedSensitivity: Double?
+        var adaptedCallback: ((Double) -> Void)?
+
+        lock.lock()
         sampleCount += 1
         let mag = sample.magnitude
+
+        if !hasSeededBaseline {
+            baselineMag = mag
+            hasSeededBaseline = true
+        }
+
         let deviation = abs(mag - baselineMag)
 
         if deviation < 0.15 {
@@ -92,84 +250,92 @@ final class SlapDetector {
         }
 
         let squaredDev = deviation * deviation
-
         staBuffer.append(squaredDev)
-        staSum += squaredDev
-        if staBuffer.count > staWindowSize { staSum -= staBuffer.removeFirst() }
-
         ltaBuffer.append(squaredDev)
-        ltaSum += squaredDev
-        if ltaBuffer.count > ltaWindowSize { ltaSum -= ltaBuffer.removeFirst() }
 
-        guard sampleCount > warmupSamples,
-              ltaBuffer.count >= ltaWindowSize / 2,
-              staBuffer.count >= staWindowSize else { return }
+        _currentDeviation = deviation
+        _currentThreshold = staLtaThreshold
 
-        let sta = staSum / Double(staBuffer.count)
-        let lta = ltaSum / Double(ltaBuffer.count)
-        guard lta > 1e-12 else { return }
-        let ratio = sta / lta
+        if ltaBuffer.count >= minLtaFill && staBuffer.count >= staWindowSize {
+            let sta = staBuffer.mean
+            let lta = ltaBuffer.mean
 
-        currentRatio = ratio
-        currentDeviation = deviation
-        currentThreshold = staLtaThreshold
+            if lta > 1e-12 {
+                let ratio = sta / lta
+                _currentRatio = ratio
 
-        if !isArmed {
-            if ratio < offThreshold { isArmed = true }
-            return
-        }
+                if !isArmed {
+                    if ratio < offThreshold {
+                        isArmed = true
+                    }
+                } else if ratio > staLtaThreshold && deviation > minDeviation {
+                    let now = sample.timestamp
+                    if now - lastDetectionTime >= _cooldown {
+                        lastDetectionTime = now
+                        isArmed = false
 
-        if ratio > staLtaThreshold && deviation > minDeviation {
-            let now = sample.timestamp
-            guard now - lastDetectionTime > cooldown else { return }
-            lastDetectionTime = now
-            isArmed = false
+                        if _autoCalibrate {
+                            recentMagnitudes.append(deviation)
+                            if recentMagnitudes.count > autoCalWindow {
+                                recentMagnitudes.removeFirst()
+                            }
+                            if recentMagnitudes.count >= 10 {
+                                let avg = recentMagnitudes.reduce(0, +) / Double(recentMagnitudes.count)
+                                let targetMin = avg * 0.5
+                                let newSens = max(0.05, min(0.95, (0.25 - targetMin) / 0.20))
+                                _sensitivity = newSens
+                                updateThresholdsLocked()
+                                adaptedSensitivity = newSens
+                                adaptedCallback = _onAutoCalibrated
+                            }
+                        }
 
-            // Auto-calibration — update thresholds directly since we already hold the lock
-            if autoCalibrate {
-                recentMagnitudes.append(deviation)
-                if recentMagnitudes.count > autoCalWindow { recentMagnitudes.removeFirst() }
-                if recentMagnitudes.count >= 10 {
-                    let avg = recentMagnitudes.reduce(0, +) / Double(recentMagnitudes.count)
-                    let targetMin = avg * 0.5
-                    let newSens = max(0.05, min(0.95, (0.25 - targetMin) / 0.20))
-                    sensitivity = newSens
-                    updateThresholds()
+                        let intensity = classifyIntensity(deviation: deviation)
+                        detectedEvent = SlapEvent(intensity: intensity, magnitude: deviation, timestamp: now)
+                        slapCallback = _onSlap
+
+                        // Clear STA after impact so trailing energy decays cleanly.
+                        staBuffer.removeAll()
+                    }
                 }
             }
+        }
+        lock.unlock()
 
-            let intensity = classifyIntensity(deviation: deviation)
-            let event = SlapEvent(intensity: intensity, magnitude: deviation, timestamp: now)
-
-            staBuffer.removeAll(keepingCapacity: true)
-            staSum = 0
-
-            // Call outside lock
-            lock.unlock()
-            onSlap?(event)
-            lock.lock()
+        if let sens = adaptedSensitivity {
+            adaptedCallback?(sens)
+        }
+        if let event = detectedEvent {
+            slapCallback?(event)
         }
     }
 
     func reset() {
         lock.lock()
-        staBuffer.removeAll(); ltaBuffer.removeAll()
-        staSum = 0; ltaSum = 0; sampleCount = 0
-        lastDetectionTime = 0; baselineMag = 1.0; isArmed = true
-        recentMagnitudes.removeAll()
+        staBuffer.removeAll()
+        ltaBuffer.removeAll()
+        sampleCount = 0
+        lastDetectionTime = -Double.greatestFiniteMagnitude
+        baselineMag = 1.0
+        hasSeededBaseline = false
+        isArmed = true
+        _currentRatio = 0
+        _currentDeviation = 0
+        recentMagnitudes.removeAll(keepingCapacity: true)
+        updateThresholdsLocked()
         lock.unlock()
     }
 
-    private func classifyIntensity(deviation: Double) -> SlapIntensity {
+    func classifyIntensity(deviation: Double) -> SlapIntensity {
         if deviation > hardThreshold { return .extreme }
         if deviation > mediumThreshold { return .hard }
         if deviation > lightThreshold { return .medium }
         return .light
     }
 
-    private func updateThresholds() {
-        staLtaThreshold = 12.0 - (sensitivity * 9.0)
-        minDeviation = 0.25 - (sensitivity * 0.20)
-        currentThreshold = staLtaThreshold
+    private func updateThresholdsLocked() {
+        staLtaThreshold = 12.0 - (_sensitivity * 9.0)
+        minDeviation = 0.25 - (_sensitivity * 0.20)
+        _currentThreshold = staLtaThreshold
     }
 }

@@ -1,13 +1,13 @@
 import Foundation
 
-struct ComboState {
+struct ComboState: Equatable, Sendable {
     let count: Int
     let tier: ComboTier
 
     static let none = ComboState(count: 0, tier: .none)
 }
 
-enum ComboTier: String {
+enum ComboTier: String, Equatable, Sendable {
     case none = ""
     case double = "Double!"
     case triple = "Triple!"
@@ -17,7 +17,7 @@ enum ComboTier: String {
 
     static func from(count: Int) -> ComboTier {
         switch count {
-        case 0...1: return .none
+        case ...1: return .none
         case 2: return .double
         case 3: return .triple
         case 4...6: return .mega
@@ -27,14 +27,15 @@ enum ComboTier: String {
     }
 }
 
+@MainActor
 final class ComboTracker {
-    /// Time window for consecutive hits to count as a combo
+    /// Time window for consecutive hits to count as a combo.
     var comboWindow: TimeInterval = 2.0
 
     var onComboUpdated: ((ComboState) -> Void)?
 
     private var hitCount: Int = 0
-    private var lastHitTime: TimeInterval = 0
+    private var lastHitTime: TimeInterval?
     private var comboResetTimer: Timer?
 
     var currentCombo: ComboState {
@@ -44,7 +45,7 @@ final class ComboTracker {
     func registerHit(at timestamp: TimeInterval) {
         comboResetTimer?.invalidate()
 
-        if timestamp - lastHitTime > comboWindow {
+        if let last = lastHitTime, timestamp - last > comboWindow {
             hitCount = 0
         }
 
@@ -54,17 +55,25 @@ final class ComboTracker {
         let state = currentCombo
         onComboUpdated?(state)
 
-        // Schedule reset
         comboResetTimer = Timer.scheduledTimer(withTimeInterval: comboWindow, repeats: false) { [weak self] _ in
-            self?.hitCount = 0
-            self?.onComboUpdated?(ComboState.none)
+            Task { @MainActor in
+                guard let self else { return }
+                self.hitCount = 0
+                self.lastHitTime = nil
+                self.onComboUpdated?(ComboState.none)
+            }
         }
     }
 
     func reset() {
         comboResetTimer?.invalidate()
+        comboResetTimer = nil
         hitCount = 0
-        lastHitTime = 0
+        lastHitTime = nil
         onComboUpdated?(ComboState.none)
+    }
+
+    deinit {
+        comboResetTimer?.invalidate()
     }
 }

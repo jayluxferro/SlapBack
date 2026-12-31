@@ -2,80 +2,114 @@ import Foundation
 import IOKit
 import IOKit.usb
 
+@MainActor
 final class USBMonitor {
     var enabled: Bool = false
     var onDeviceEvent: ((String) -> Void)?
 
     private var notifyPort: IONotificationPortRef?
+    private var runLoopSource: CFRunLoopSource?
     private var addedIterator: io_iterator_t = 0
     private var removedIterator: io_iterator_t = 0
     private var started = false
 
     func start() {
         guard !started else { return }
-        started = true
 
-        notifyPort = IONotificationPortCreate(kIOMainPortDefault)
-        guard let notifyPort else { return }
+        guard let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        let source = IONotificationPortGetRunLoopSource(port).takeUnretainedValue()
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
 
-        let runLoopSource = IONotificationPortGetRunLoopSource(notifyPort).takeUnretainedValue()
-        CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .defaultMode)
+        self.notifyPort = port
+        self.runLoopSource = source
 
-        guard let matching = IOServiceMatching(kIOUSBDeviceClassName) else { return }
+        guard let matchingAdd = IOServiceMatching(kIOUSBDeviceClassName) else {
+            stop()
+            return
+        }
 
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
 
-        // Monitor device additions
-        IOServiceAddMatchingNotification(
-            notifyPort,
+        let addStatus = IOServiceAddMatchingNotification(
+            port,
             kIOFirstMatchNotification,
-            matching,
+            matchingAdd,
             { refcon, iterator in
                 guard let refcon else { return }
                 let monitor = Unmanaged<USBMonitor>.fromOpaque(refcon).takeUnretainedValue()
-                monitor.handleDevices(iterator: iterator, connected: true)
+                MainActor.assumeIsolated {
+                    monitor.handleDevices(iterator: iterator, connected: true)
+                }
             },
             selfPtr,
             &addedIterator
         )
-        // Drain existing devices (required to arm notification)
+        guard addStatus == KERN_SUCCESS else {
+            stop()
+            return
+        }
         drainIterator(addedIterator)
 
-        // Monitor device removals
-        guard let matchingRemove = IOServiceMatching(kIOUSBDeviceClassName) else { return }
-        IOServiceAddMatchingNotification(
-            notifyPort,
+        guard let matchingRemove = IOServiceMatching(kIOUSBDeviceClassName) else {
+            stop()
+            return
+        }
+
+        let removeStatus = IOServiceAddMatchingNotification(
+            port,
             kIOTerminatedNotification,
             matchingRemove,
             { refcon, iterator in
                 guard let refcon else { return }
                 let monitor = Unmanaged<USBMonitor>.fromOpaque(refcon).takeUnretainedValue()
-                monitor.handleDevices(iterator: iterator, connected: false)
+                MainActor.assumeIsolated {
+                    monitor.handleDevices(iterator: iterator, connected: false)
+                }
             },
             selfPtr,
             &removedIterator
         )
+        guard removeStatus == KERN_SUCCESS else {
+            stop()
+            return
+        }
         drainIterator(removedIterator)
 
-        print("[SlapBack] USB monitor started")
+        started = true
     }
 
     func stop() {
-        if addedIterator != 0 { IOObjectRelease(addedIterator); addedIterator = 0 }
-        if removedIterator != 0 { IOObjectRelease(removedIterator); removedIterator = 0 }
-        if let notifyPort {
-            IONotificationPortDestroy(notifyPort)
-            self.notifyPort = nil
+        if addedIterator != 0 {
+            IOObjectRelease(addedIterator)
+            addedIterator = 0
+        }
+        if removedIterator != 0 {
+            IOObjectRelease(removedIterator)
+            removedIterator = 0
+        }
+        if let source = runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .defaultMode)
+            runLoopSource = nil
+        }
+        if let port = notifyPort {
+            IONotificationPortDestroy(port)
+            notifyPort = nil
         }
         started = false
     }
 
     private func handleDevices(iterator: io_iterator_t, connected: Bool) {
-        guard enabled else { drainIterator(iterator); return }
+        guard enabled else {
+            drainIterator(iterator)
+            return
+        }
+        var notified = false
         var service = IOIteratorNext(iterator)
         while service != 0 {
-            let event = connected ? "connected" : "disconnected"
-            onDeviceEvent?(event)
+            if !notified {
+                onDeviceEvent?(connected ? "connected" : "disconnected")
+                notified = true
+            }
             IOObjectRelease(service)
             service = IOIteratorNext(iterator)
         }
@@ -89,5 +123,14 @@ final class USBMonitor {
         }
     }
 
-    deinit { stop() }
+    deinit {
+        if addedIterator != 0 { IOObjectRelease(addedIterator) }
+        if removedIterator != 0 { IOObjectRelease(removedIterator) }
+        if let source = runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .defaultMode)
+        }
+        if let port = notifyPort {
+            IONotificationPortDestroy(port)
+        }
+    }
 }

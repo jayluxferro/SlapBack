@@ -3,143 +3,245 @@ import SwiftUI
 struct MenuBarView: View {
     @ObservedObject var engine: SlapEngine
     @ObservedObject var settings: SettingsStore
+    @State private var customPacks: [String] = SoundPlayer.customPacks()
 
     var body: some View {
-        // Status
-        HStack {
-            Circle()
-                .fill(engine.isRunning ? .green : .gray)
-                .frame(width: 8, height: 8)
-            Text(engine.isRunning ? "Listening" : "Paused")
-                .font(.headline)
-            Spacer()
-            if engine.currentCombo.tier != .none {
-                Text("\(engine.currentCombo.count)x \(engine.currentCombo.tier.rawValue)")
-                    .font(.caption.bold())
-                    .foregroundStyle(.orange)
+        VStack(alignment: .leading, spacing: 10) {
+            // Header & live status
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(engine.isRunning ? Color.green : Color.secondary)
+                    .frame(width: 8, height: 8)
+                Text(engine.isRunning ? "Listening" : "Paused")
+                    .font(.headline)
+                Spacer()
+                if engine.currentCombo.tier != .none {
+                    Text("\(engine.currentCombo.count)x \(engine.currentCombo.tier.rawValue)")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.orange.opacity(0.18), in: Capsule())
+                        .foregroundStyle(.orange)
+                } else if let gesture = engine.lastGesture {
+                    Text(gesture.rawValue)
+                        .font(.caption.bold())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.blue.opacity(0.16), in: Capsule())
+                        .foregroundStyle(.blue)
+                }
             }
-        }
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
 
-        HStack {
-            Label("\(engine.slapCount) slaps", systemImage: "hand.raised")
-                .font(.subheadline)
-            Spacer()
-            if let intensity = engine.lastIntensity {
-                Text(intensity.label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding(.horizontal, 12)
-
-        if let error = engine.errorMessage {
-            Label(error, systemImage: "exclamationmark.triangle")
-                .font(.caption)
-                .foregroundStyle(.red)
-                .padding(.horizontal, 12)
-        }
-
-        Divider()
-
-        // Sliders
-        VStack(spacing: 6) {
             HStack {
-                Image(systemName: "dial.low")
-                    .frame(width: 16)
-                    .help("Sensitivity")
-                Slider(value: $settings.sensitivity, in: 0...1)
-                Text(sensitivityLabel)
-                    .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 52, alignment: .trailing)
-            }
-            .onChange(of: settings.sensitivity) { _, v in
-                engine.applySensitivity(v)
-            }
-            HStack {
-                Image(systemName: "speaker.wave.2")
-                    .frame(width: 16)
-                    .help("Volume")
-                Slider(value: $settings.volume, in: 0...1)
-                Text(String(format: "%.0f%%", settings.volume * 100))
-                    .font(.caption)
+                Label("\(engine.slapCount) slaps", systemImage: "hand.raised")
+                    .font(.subheadline)
                     .monospacedDigit()
-                    .frame(width: 32, alignment: .trailing)
-            }
-            .onChange(of: settings.volume) { _, v in
-                engine.applyVolume(Float(v))
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-
-        Divider()
-
-        // Sound pack submenu
-        Menu("Sound: \(currentPackLabel)") {
-            Menu("Bundled Sounds") {
-                Button { selectBundledPack("all") } label: {
-                    if settings.soundPack == .bundled && settings.bundledPack == "all" { Image(systemName: "checkmark") }
-                    Text("All Packs")
-                }
-                Divider()
-                ForEach(engine.availableBundledPacks, id: \.self) { pack in
-                    Button { selectBundledPack(pack) } label: {
-                        if settings.soundPack == .bundled && settings.bundledPack == pack { Image(systemName: "checkmark") }
-                        Text("\(pack.capitalized) (\(engine.sound.soundCount(for: pack)))")
-                    }
+                Spacer()
+                if let intensity = engine.lastIntensity {
+                    Text("\(intensity.label) · \(String(format: "%.2fg", engine.lastMagnitude))")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
                 }
             }
+
+            if let error = engine.errorMessage {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             Divider()
-            Button { settings.soundPack = .speech; engine.applySoundPack(.speech) } label: {
-                if settings.soundPack == .speech { Image(systemName: "checkmark") }
-                Text("Speech (text-to-speech voices)")
+
+            // Quick sliders (fully interactive in .window MenuBarExtra)
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "dial.low")
+                        .frame(width: 16)
+                        .foregroundStyle(.secondary)
+                        .help("Sensitivity")
+                    Slider(value: $settings.sensitivity, in: 0...1)
+                        .controlSize(.small)
+                    Text(sensitivityLabel)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 54, alignment: .trailing)
+                }
+                .onChange(of: settings.sensitivity) { _, v in
+                    engine.applySensitivity(v)
+                }
+
+                HStack(spacing: 8) {
+                    Image(systemName: "speaker.wave.2")
+                        .frame(width: 16)
+                        .foregroundStyle(.secondary)
+                        .help("Volume")
+                    Slider(value: $settings.volume, in: 0...1)
+                        .controlSize(.small)
+                    Text(String(format: "%.0f%%", settings.volume * 100))
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 54, alignment: .trailing)
+                }
+                .onChange(of: settings.volume) { _, v in
+                    engine.applyVolume(Float(v))
+                }
             }
-            Button { settings.soundPack = .systemSounds; engine.applySoundPack(.systemSounds) } label: {
-                if settings.soundPack == .systemSounds { Image(systemName: "checkmark") }
-                Text("System Sounds (macOS built-in)")
+
+            Divider()
+
+            // Sound pack selector
+            HStack {
+                Text("Sound")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Menu {
+                    Menu("Bundled Sounds") {
+                        Button { selectBundledPack("all") } label: {
+                            if settings.soundPack == .bundled && settings.bundledPack == "all" {
+                                Image(systemName: "checkmark")
+                            }
+                            Text("All Packs (\(engine.sound.soundCount(for: "all")))")
+                        }
+                        Divider()
+                        ForEach(engine.availableBundledPacks, id: \.self) { pack in
+                            Button { selectBundledPack(pack) } label: {
+                                if settings.soundPack == .bundled && settings.bundledPack == pack {
+                                    Image(systemName: "checkmark")
+                                }
+                                Text("\(pack.capitalized) (\(engine.sound.soundCount(for: pack)))")
+                            }
+                        }
+                    }
+                    Divider()
+                    Button {
+                        settings.soundPack = .speech
+                        engine.applySoundPack(.speech)
+                    } label: {
+                        if settings.soundPack == .speech { Image(systemName: "checkmark") }
+                        Text("Speech")
+                    }
+                    Button {
+                        settings.soundPack = .systemSounds
+                        engine.applySoundPack(.systemSounds)
+                    } label: {
+                        if settings.soundPack == .systemSounds { Image(systemName: "checkmark") }
+                        Text("System Sounds")
+                    }
+                    Menu("Custom Sounds") {
+                        Button { selectCustomPack("") } label: {
+                            if settings.soundPack == .custom && settings.customPack.isEmpty {
+                                Image(systemName: "checkmark")
+                            }
+                            Text("By Intensity Folder")
+                        }
+                        if !customPacks.isEmpty {
+                            Divider()
+                            ForEach(customPacks, id: \.self) { pack in
+                                Button { selectCustomPack(pack) } label: {
+                                    if settings.soundPack == .custom && settings.customPack == pack {
+                                        Image(systemName: "checkmark")
+                                    }
+                                    Text(pack)
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Text(currentPackLabel)
+                        .font(.caption.weight(.medium))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
             }
-            Button { settings.soundPack = .custom; engine.applySoundPack(.custom) } label: {
-                if settings.soundPack == .custom { Image(systemName: "checkmark") }
-                Text("Custom (your own audio files)")
+
+            Divider()
+
+            // Quick toggles
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("Screen Flash", isOn: $settings.screenFlash)
+                    .onChange(of: settings.screenFlash) { _, v in engine.applyScreenFlash(v) }
+                Toggle("Confetti", isOn: $settings.confetti)
+                    .onChange(of: settings.confetti) { _, v in engine.applyConfetti(v) }
+                Toggle("Floating HUD", isOn: $settings.hudEnabled)
+                    .onChange(of: settings.hudEnabled) { _, v in engine.applyHUD(v) }
+                Toggle("Combo Announcer", isOn: $settings.comboAnnouncer)
+                    .onChange(of: settings.comboAnnouncer) { _, v in engine.applyComboAnnouncer(v) }
+                Toggle("USB Sounds", isOn: $settings.usbSounds)
+                    .onChange(of: settings.usbSounds) { _, v in engine.applyUSBSounds(v) }
             }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+
+            Divider()
+
+            // Quick Actions
+            HStack(spacing: 8) {
+                Button {
+                    engine.toggle()
+                } label: {
+                    Label(engine.isRunning ? "Pause" : "Start", systemImage: engine.isRunning ? "pause.fill" : "play.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(engine.isRunning ? .orange : .green)
+                .controlSize(.small)
+
+                Button {
+                    engine.simulateSlap(intensity: .hard)
+                } label: {
+                    Label("Test Slap", systemImage: "hand.tap")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            HStack {
+                Button("Reset Count") { engine.resetCount() }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Visualizer") { DebugWindow.open(engine: engine) }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Divider()
+
+            // Footer
+            HStack {
+                Button {
+                    openSettingsWindow()
+                } label: {
+                    Label("Settings…", systemImage: "gear")
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(",")
+
+                Spacer()
+
+                Button {
+                    engine.stop()
+                    NSApplication.shared.terminate(nil)
+                } label: {
+                    Text("Quit")
+                        .foregroundStyle(.red)
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut("q")
+            }
+            .font(.subheadline)
         }
-
-        Divider()
-
-        // Toggles
-        Toggle("Screen Flash", isOn: $settings.screenFlash)
-            .onChange(of: settings.screenFlash) { _, v in engine.applyScreenFlash(v) }
-        Toggle("Confetti", isOn: $settings.confetti)
-            .onChange(of: settings.confetti) { _, v in engine.applyConfetti(v) }
-        Toggle("Combo Announcer", isOn: $settings.comboAnnouncer)
-            .onChange(of: settings.comboAnnouncer) { _, v in engine.applyComboAnnouncer(v) }
-        Toggle("USB Sounds", isOn: $settings.usbSounds)
-            .onChange(of: settings.usbSounds) { _, v in engine.applyUSBSounds(v) }
-
-        Divider()
-
-        Button(engine.isRunning ? "Pause Detection" : "Start Detection") {
-            engine.toggle()
+        .padding(14)
+        .frame(width: 290)
+        .onAppear {
+            customPacks = SoundPlayer.customPacks()
         }
-        .keyboardShortcut("s")
-
-        Button("Reset Count") { engine.resetCount() }
-
-        Divider()
-
-        Button("Settings...") {
-            openSettingsWindow()
-        }
-        .keyboardShortcut(",")
-
-        Button("Quit SlapBack") {
-            engine.stop()
-            NSApplication.shared.terminate(nil)
-        }
-        .keyboardShortcut("q")
     }
 
     private var sensitivityLabel: String {
@@ -155,17 +257,22 @@ struct MenuBarView: View {
     private var currentPackLabel: String {
         switch settings.soundPack {
         case .bundled:
-            return settings.bundledPack == "all" ? "All" : settings.bundledPack.capitalized
+            return settings.bundledPack == "all" ? "All Bundled" : settings.bundledPack.capitalized
         case .speech: return "Speech"
         case .systemSounds: return "System"
-        case .custom: return "Custom"
+        case .custom:
+            return settings.customPack.isEmpty ? "Custom (Intensity)" : settings.customPack
         }
     }
 
     private func openSettingsWindow() {
         WindowManager.shared.openSwiftUI(
-            id: "settings", title: "SlapBack Settings",
-            width: 600, height: 500,
+            id: "settings",
+            title: "SlapBack Settings",
+            width: 660,
+            height: 540,
+            resizable: true,
+            minSize: NSSize(width: 580, height: 460),
             view: SettingsView(engine: engine, settings: settings)
         )
     }
@@ -177,5 +284,12 @@ struct MenuBarView: View {
         engine.applySoundPack(.bundled)
         engine.applyBundledPack(name)
         engine.applyBundledFile("")
+    }
+
+    private func selectCustomPack(_ name: String) {
+        settings.soundPack = .custom
+        settings.customPack = name
+        engine.applySoundPack(.custom)
+        engine.applyCustomPack(name)
     }
 }

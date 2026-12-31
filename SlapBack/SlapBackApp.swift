@@ -11,13 +11,12 @@ struct SlapBackApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @ObservedObject private var engine = AppState.engine
     @ObservedObject private var settings = AppState.settings
-    @State private var showOnboarding = false
 
     var body: some Scene {
         MenuBarExtra {
             MenuBarView(engine: engine, settings: settings)
         } label: {
-            HStack(spacing: 2) {
+            HStack(spacing: 3) {
                 Image(systemName: engine.menuBarBounce ? "hand.raised" : "hand.raised.fill")
                 if settings.showCountInMenuBar && engine.isRunning && engine.slapCount > 0 {
                     Text("\(engine.slapCount)")
@@ -26,6 +25,7 @@ struct SlapBackApp: App {
                 }
             }
         }
+        .menuBarExtraStyle(.window)
     }
 }
 
@@ -45,22 +45,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            AppState.engine.stop()
+            AppState.engine.hotkey.unregister()
+        }
+    }
+
     @MainActor
     private func showOnboarding(engine: SlapEngine, settings: SettingsStore) {
         WindowManager.shared.openSwiftUI(
-            id: "onboarding", title: "Welcome to SlapBack",
-            width: 420, height: 340,
-            view: OnboardingView(hasCompletedOnboarding: Binding(
-                get: { settings.hasCompletedOnboarding },
-                set: { done in
-                    settings.hasCompletedOnboarding = done
-                    if done {
-                        settings.applyAll(to: engine)
-                        engine.start()
-                        WindowManager.shared.close(id: "onboarding")
+            id: "onboarding",
+            title: "Welcome to SlapBack",
+            width: 440,
+            height: 360,
+            view: OnboardingView(
+                engine: engine,
+                settings: settings,
+                hasCompletedOnboarding: Binding(
+                    get: { settings.hasCompletedOnboarding },
+                    set: { done in
+                        settings.hasCompletedOnboarding = done
+                        if done {
+                            settings.applyAll(to: engine)
+                            engine.start()
+                            WindowManager.shared.close(id: "onboarding")
+                        }
                     }
-                }
-            ))
+                )
+            )
         )
     }
 }

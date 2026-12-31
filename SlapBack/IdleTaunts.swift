@@ -1,7 +1,8 @@
 import AVFoundation
 import Foundation
 
-/// Plays taunting phrases after a period of no slaps
+/// Plays taunting phrases after a configurable period of inactivity.
+@MainActor
 final class IdleTaunts {
     var enabled: Bool = false
     var idleMinutes: Double = 5.0
@@ -29,7 +30,9 @@ final class IdleTaunts {
         timer?.invalidate()
         lastSlapTime = Date()
         timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
-            self?.checkIdle()
+            Task { @MainActor in
+                self?.checkIdle()
+            }
         }
     }
 
@@ -41,15 +44,18 @@ final class IdleTaunts {
 
     func recordSlap() {
         lastSlapTime = Date()
+        if synthesizer.isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
     }
 
     private func checkIdle() {
         guard enabled else { return }
         if let focus = focusMonitor, focus.isFocusActive { return }
         let elapsed = Date().timeIntervalSince(lastSlapTime)
-        if elapsed > idleMinutes * 60 {
+        if elapsed >= idleMinutes * 60 {
             playTaunt()
-            lastSlapTime = Date() // Reset so we don't spam
+            lastSlapTime = Date()
         }
     }
 
@@ -63,5 +69,10 @@ final class IdleTaunts {
             utterance.voice = voice
         }
         synthesizer.speak(utterance)
+    }
+
+    deinit {
+        timer?.invalidate()
+        synthesizer.stopSpeaking(at: .immediate)
     }
 }

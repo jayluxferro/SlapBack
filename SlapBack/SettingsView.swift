@@ -32,7 +32,7 @@ struct SettingsView: View {
                 Label(page.rawValue, systemImage: page.icon)
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 140, ideal: 160, max: 180)
+            .navigationSplitViewColumnWidth(min: 145, ideal: 165, max: 190)
         } detail: {
             ScrollView {
                 detailView
@@ -40,7 +40,7 @@ struct SettingsView: View {
             }
             .navigationTitle(selectedPage.rawValue)
         }
-        .frame(width: 600, height: 500)
+        .frame(minWidth: 580, idealWidth: 660, minHeight: 460, idealHeight: 540)
     }
 
     @ViewBuilder
@@ -51,7 +51,7 @@ struct SettingsView: View {
         case .effects:  FeedbackTab(engine: engine, settings: settings)
         case .fun:      FunTab(engine: engine, challenge: engine.challenge, beatbox: engine.beatbox)
         case .stats:    StatsTab(stats: engine.stats)
-        case .advanced: AdvancedTab(engine: engine, settings: settings)
+        case .advanced: AdvancedTab(engine: engine, settings: settings, actions: engine.actions)
         }
     }
 }
@@ -63,24 +63,43 @@ private struct GeneralTab: View {
     @ObservedObject var settings: SettingsStore
     @State private var showResetConfirm = false
 
+    private var appVersion: String {
+        let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.0.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2"
+        return "SlapBack v\(ver) (\(build))"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             GroupBox("Detection") {
-                VStack(spacing: 10) {
-                    LabeledSlider(label: "Sensitivity", value: $settings.sensitivity,
-                                  range: 0...1, trailing: sensitivityLabel) {
+                VStack(alignment: .leading, spacing: 10) {
+                    LabeledSlider(
+                        label: "Sensitivity",
+                        value: $settings.sensitivity,
+                        range: 0...1,
+                        trailing: sensitivityLabel
+                    ) {
                         engine.applySensitivity(settings.sensitivity)
                     }
-                    LabeledSlider(label: "Cooldown", value: $settings.cooldown,
-                                  range: 0.3...2.0, trailing: String(format: "%.1fs", settings.cooldown)) {
+                    LabeledSlider(
+                        label: "Cooldown",
+                        value: $settings.cooldown,
+                        range: 0.3...2.0,
+                        trailing: String(format: "%.1fs", settings.cooldown)
+                    ) {
                         engine.applyCooldown(settings.cooldown)
                     }
-                    Toggle("Auto-calibrate (learns your pattern)", isOn: $settings.autoCalibrate)
+                    Toggle("Auto-calibrate (adapts to your slap strength)", isOn: $settings.autoCalibrate)
                         .onChange(of: settings.autoCalibrate) { _, v in engine.applyAutoCalibrate(v) }
-                    Toggle("Gesture detection (double/triple tap)", isOn: $settings.gestureDetection)
+                    Toggle("Gesture detection (double / triple tap)", isOn: $settings.gestureDetection)
                         .onChange(of: settings.gestureDetection) { _, v in engine.applyGestureDetection(v) }
-                    Button("Run Calibration Wizard...") { openCalibrationWindow() }
-                        .controlSize(.small)
+
+                    HStack(spacing: 10) {
+                        Button("Run Calibration Wizard…") { openCalibrationWindow() }
+                            .controlSize(.small)
+                        Button("Test Slap") { engine.simulateSlap(intensity: .hard) }
+                            .controlSize(.small)
+                    }
                 }
                 .padding(6)
             }
@@ -88,31 +107,39 @@ private struct GeneralTab: View {
             GroupBox("System") {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle("Show slap count in menu bar", isOn: $settings.showCountInMenuBar)
-                    Toggle("Mute when Focus/DND is active", isOn: $settings.focusAwareness)
+                    Toggle("Mute when Focus / Do Not Disturb is active", isOn: $settings.focusAwareness)
                         .onChange(of: settings.focusAwareness) { _, v in engine.applyFocusAwareness(v) }
                     Toggle("Launch at login", isOn: Binding(
                         get: { settings.launchAtLogin },
                         set: { settings.setLaunchAtLogin($0) }
                     ))
+                    if let loginErr = settings.loginItemError {
+                        Text(loginErr)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
                 }
                 .padding(6)
             }
 
             HStack {
+                Text(appVersion)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Button("Reset All to Defaults") { showResetConfirm = true }
-                    .foregroundStyle(.red).controlSize(.small)
+                    .foregroundStyle(.red)
+                    .controlSize(.small)
             }
             .alert("Reset Settings?", isPresented: $showResetConfirm) {
                 Button("Cancel", role: .cancel) { }
                 Button("Reset", role: .destructive) { settings.resetToDefaults(applying: engine) }
             } message: {
-                Text("This will reset all settings to their default values.")
+                Text("This will reset all preferences to their default values.")
             }
-
-            Spacer()
         }
         .padding()
+        .onAppear { settings.syncLaunchAtLoginStatus() }
     }
 
     private var sensitivityLabel: String {
@@ -127,8 +154,10 @@ private struct GeneralTab: View {
 
     private func openCalibrationWindow() {
         WindowManager.shared.openSwiftUI(
-            id: "calibration", title: "Calibration Wizard",
-            width: 420, height: 340,
+            id: "calibration",
+            title: "Calibration Wizard",
+            width: 420,
+            height: 320,
             view: CalibrationView(engine: engine, settings: settings)
         )
     }
@@ -140,16 +169,21 @@ private struct SoundTab: View {
     @ObservedObject var engine: SlapEngine
     @ObservedObject var settings: SettingsStore
     @State private var importMessage = ""
+    @State private var importSucceeded = true
     @State private var selectedIntensity = "Light"
     @State private var customPacks: [String] = SoundPlayer.customPacks()
-    private let intensityFolders = ["Light", "Medium", "Hard", "Extreme"]
+    @State private var intensityCounts: [String: Int] = SoundPlayer.intensityFileCounts()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             GroupBox("Playback") {
-                VStack(spacing: 10) {
-                    LabeledSlider(label: "Volume", value: $settings.volume,
-                                  range: 0...1, trailing: String(format: "%.0f%%", settings.volume * 100)) {
+                VStack(alignment: .leading, spacing: 10) {
+                    LabeledSlider(
+                        label: "Volume",
+                        value: $settings.volume,
+                        range: 0...1,
+                        trailing: String(format: "%.0f%%", settings.volume * 100)
+                    ) {
                         engine.applyVolume(Float(settings.volume))
                     }
                     Toggle("Dynamic volume (harder slaps play louder)", isOn: $settings.dynamicVolume)
@@ -165,9 +199,9 @@ private struct SoundTab: View {
                         set: { settings.soundPack = $0; engine.applySoundPack($0) }
                     )) {
                         Text("Bundled — pre-loaded packs (punch, sexy, goat, etc.)").tag(SoundPack.bundled)
-                        Text("Speech — computer-generated voice reactions").tag(SoundPack.speech)
+                        Text("Speech — text-to-speech voice reactions").tag(SoundPack.speech)
                         Text("System — macOS alert sounds (Basso, Funk, etc.)").tag(SoundPack.systemSounds)
-                        Text("Custom — your own audio files").tag(SoundPack.custom)
+                        Text("Custom — imported packs or per-intensity audio files").tag(SoundPack.custom)
                     }
                     .pickerStyle(.radioGroup)
                     .labelsHidden()
@@ -186,14 +220,12 @@ private struct SoundTab: View {
                         }
                         .padding(4)
                     }
-                    .frame(maxHeight: 120)
+                    .frame(maxHeight: 130)
                 }
 
-                // Individual sound file selection within the chosen pack
                 if settings.bundledPack != "all" {
                     GroupBox("Sound — \(settings.bundledPack.capitalized)") {
                         VStack(alignment: .leading, spacing: 4) {
-                            // Random option
                             HStack {
                                 Button {
                                     settings.bundledFile = ""
@@ -212,11 +244,9 @@ private struct SoundTab: View {
 
                             Divider()
 
-                            // Individual files
                             ScrollView(.vertical, showsIndicators: true) {
                                 VStack(spacing: 3) {
                                     let files = engine.sound.soundFiles(for: settings.bundledPack)
-                                        .sorted { $0.lastPathComponent < $1.lastPathComponent }
                                     ForEach(files, id: \.lastPathComponent) { file in
                                         let name = file.deletingPathExtension().lastPathComponent
                                         let isSelected = settings.bundledFile == file.lastPathComponent
@@ -244,12 +274,12 @@ private struct SoundTab: View {
                                             .buttonStyle(.plain)
                                             .help("Preview this sound")
                                         }
-                                        .padding(.trailing, 12) // Space for scrollbar
+                                        .padding(.trailing, 12)
                                     }
                                 }
                                 .padding(.vertical, 2)
                             }
-                            .frame(maxHeight: 130)
+                            .frame(maxHeight: 135)
                         }
                         .padding(4)
                     }
@@ -257,59 +287,79 @@ private struct SoundTab: View {
             }
 
             if settings.soundPack == .custom {
-                GroupBox("Custom Sounds") {
+                GroupBox("Active Custom Source") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        customPackRow(
+                            name: "",
+                            display: "Intensity Folders (Light: \(intensityCounts["Light", default: 0]), Med: \(intensityCounts["Medium", default: 0]), Hard: \(intensityCounts["Hard", default: 0]), Ext: \(intensityCounts["Extreme", default: 0]))",
+                            deletable: false
+                        )
+                        ForEach(customPacks, id: \.self) { pack in
+                            let count = SoundPlayer.customSoundFiles(inPack: pack).count
+                            customPackRow(name: pack, display: "\(pack) (\(count))", deletable: true)
+                        }
+                    }
+                    .padding(6)
+                }
+
+                GroupBox("Add Custom Audio") {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Add your own .mp3, .wav, or .aiff files organized by intensity folder.")
-                            .font(.caption).foregroundStyle(.secondary)
-                        HStack {
-                            Picker("Intensity:", selection: $selectedIntensity) {
-                                ForEach(intensityFolders, id: \.self) { Text($0) }
+                        Text("Supported formats: .mp3, .wav, .aiff, .m4a, .caf")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        HStack(spacing: 8) {
+                            Picker("Folder:", selection: $selectedIntensity) {
+                                ForEach(SoundPlayer.intensityFolderNames, id: \.self) { Text($0) }
                             }
-                            .frame(width: 200)
-                            Button("Browse & Add Files...") { browseAndAddFiles() }
-                            Button("Import .zip Pack...") {
-                                SoundPackImporter.showImportDialog { _, msg in
-                                    importMessage = msg
-                                    customPacks = SoundPlayer.customPacks()
+                            .frame(width: 150)
+
+                            Button("Add Files…") { browseAndAddFiles() }
+                                .controlSize(.small)
+                            Button("Import .zip Pack…") {
+                                SoundPackImporter.showImportDialog { result in
+                                    importSucceeded = result.success
+                                    importMessage = result.message
+                                    refreshCustomLists()
+                                    if result.success {
+                                        settings.customPack = result.packName
+                                        engine.applyCustomPack(result.packName)
+                                    }
                                 }
                             }
+                            .controlSize(.small)
                             Button("Open Folder") { openSoundsFolder() }
                                 .controlSize(.small)
                         }
                         if !importMessage.isEmpty {
-                            Text(importMessage).font(.caption).foregroundStyle(.green)
-                        }
-                        if !customPacks.isEmpty {
-                            Divider()
-                            Text("Installed custom packs:").font(.caption).foregroundStyle(.secondary)
-                            ForEach(customPacks, id: \.self) { pack in
-                                HStack {
-                                    Text(pack).font(.caption)
-                                    Spacer()
-                                    Button("Delete") {
-                                        if SoundPlayer.deleteCustomPack(pack) {
-                                            customPacks = SoundPlayer.customPacks()
-                                        }
-                                    }
-                                    .foregroundStyle(.red).controlSize(.mini)
-                                }
-                            }
+                            Text(importMessage)
+                                .font(.caption)
+                                .foregroundStyle(importSucceeded ? .green : .red)
                         }
                     }
                     .padding(6)
                 }
             }
-
-            Spacer()
         }
         .padding()
+        .onAppear { refreshCustomLists() }
+    }
+
+    private func refreshCustomLists() {
+        customPacks = SoundPlayer.customPacks()
+        intensityCounts = SoundPlayer.intensityFileCounts()
+        if !settings.customPack.isEmpty && !customPacks.contains(settings.customPack) {
+            settings.customPack = ""
+            engine.applyCustomPack("")
+        }
     }
 
     private func packRow(name: String, display: String) -> some View {
         HStack {
             Button {
-                settings.bundledPack = name; settings.bundledFile = ""
-                engine.applyBundledPack(name); engine.applyBundledFile("")
+                settings.bundledPack = name
+                settings.bundledFile = ""
+                engine.applyBundledPack(name)
+                engine.applyBundledFile("")
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: settings.bundledPack == name ? "checkmark.circle.fill" : "circle")
@@ -318,7 +368,8 @@ private struct SoundTab: View {
                     Text(display)
                     Spacer()
                     Text("\(engine.sound.soundCount(for: name))")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             .buttonStyle(.plain)
@@ -326,40 +377,97 @@ private struct SoundTab: View {
             Button { engine.previewPack(name) } label: {
                 Image(systemName: "play.circle").font(.caption)
             }
-            .buttonStyle(.plain).help("Preview")
+            .buttonStyle(.plain)
+            .help("Preview")
         }
         .padding(.vertical, 2)
+    }
+
+    private func customPackRow(name: String, display: String, deletable: Bool) -> some View {
+        HStack {
+            Button {
+                settings.customPack = name
+                engine.applyCustomPack(name)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: settings.customPack == name ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(settings.customPack == name ? .blue : .secondary)
+                        .frame(width: 16)
+                    Text(display)
+                        .font(.caption)
+                        .lineLimit(1)
+                    Spacer()
+                }
+            }
+            .buttonStyle(.plain)
+
+            if !name.isEmpty {
+                Button { engine.sound.previewCustomPack(name) } label: {
+                    Image(systemName: "play.circle").font(.caption)
+                }
+                .buttonStyle(.plain)
+                .help("Preview pack")
+            }
+
+            if deletable {
+                Button("Delete") {
+                    if SoundPlayer.deleteCustomPack(name) {
+                        if settings.customPack == name {
+                            settings.customPack = ""
+                            engine.applyCustomPack("")
+                        }
+                        refreshCustomLists()
+                    }
+                }
+                .foregroundStyle(.red)
+                .controlSize(.mini)
+            }
+        }
     }
 
     private func browseAndAddFiles() {
         let intensity = selectedIntensity
         let panel = NSOpenPanel()
         panel.title = "Select Audio Files"
-        panel.allowedContentTypes = [.audio, .mp3, .wav, .aiff]
+        panel.allowedContentTypes = [.audio, .mp3, .wav, .aiff, .mpeg4Audio]
         panel.allowsMultipleSelection = true
         panel.begin { response in
             guard response == .OK, !panel.urls.isEmpty else { return }
-            let supportDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
-            let destDir = supportDir.appendingPathComponent("SlapBack/Sounds/\(intensity)", isDirectory: true)
-            try? FileManager.default.createDirectory(at: destDir, withIntermediateDirectories: true)
-            let audioExts = Set(["mp3", "wav", "aiff", "m4a", "caf", "ogg"])
-            var count = 0
-            for url in panel.urls {
-                guard audioExts.contains(url.pathExtension.lowercased()) else { continue }
-                let dest = destDir.appendingPathComponent(url.lastPathComponent)
-                try? FileManager.default.removeItem(at: dest)
-                try? FileManager.default.copyItem(at: url, to: dest)
-                count += 1
+            let destDir = SoundPlayer.customSoundsRoot.appendingPathComponent(intensity, isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: destDir, withIntermediateDirectories: true)
+                var count = 0
+                for url in panel.urls {
+                    guard SoundPlayer.supportedExtensions.contains(url.pathExtension.lowercased()) else { continue }
+                    let dest = destDir.appendingPathComponent(url.lastPathComponent)
+                    if FileManager.default.fileExists(atPath: dest.path) {
+                        try FileManager.default.removeItem(at: dest)
+                    }
+                    try FileManager.default.copyItem(at: url, to: dest)
+                    count += 1
+                }
+                if count > 0 {
+                    importSucceeded = true
+                    importMessage = "Added \(count) file(s) to \(intensity)."
+                } else {
+                    importSucceeded = false
+                    importMessage = "No supported audio files selected."
+                }
+                refreshCustomLists()
+            } catch {
+                importSucceeded = false
+                importMessage = "Failed to copy files: \(error.localizedDescription)"
             }
-            importMessage = "Added \(count) file(s) to \(intensity) custom sounds"
         }
     }
 
     private func openSoundsFolder() {
-        let supportDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
-        let soundsDir = supportDir.appendingPathComponent("SlapBack/Sounds", isDirectory: true)
-        for f in ["Light", "Medium", "Hard", "Extreme"] {
-            try? FileManager.default.createDirectory(at: soundsDir.appendingPathComponent(f), withIntermediateDirectories: true)
+        let soundsDir = SoundPlayer.customSoundsRoot
+        for folder in SoundPlayer.intensityFolderNames {
+            try? FileManager.default.createDirectory(
+                at: soundsDir.appendingPathComponent(folder),
+                withIntermediateDirectories: true
+            )
         }
         NSWorkspace.shared.open(soundsDir)
     }
@@ -375,11 +483,13 @@ private struct FeedbackTab: View {
         VStack(alignment: .leading, spacing: 16) {
             GroupBox("Visual") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Toggle("Screen flash on slap", isOn: $settings.screenFlash)
+                    Toggle("Floating combo & intensity HUD", isOn: $settings.hudEnabled)
+                        .onChange(of: settings.hudEnabled) { _, v in engine.applyHUD(v) }
+                    Toggle("Screen border flash on slap", isOn: $settings.screenFlash)
                         .onChange(of: settings.screenFlash) { _, v in engine.applyScreenFlash(v) }
-                    Toggle("Confetti on hard hits & combos", isOn: $settings.confetti)
+                    Toggle("Confetti on hard hits & 3x+ combos", isOn: $settings.confetti)
                         .onChange(of: settings.confetti) { _, v in engine.applyConfetti(v) }
-                    Toggle("Screen shake on extreme hits", isOn: $settings.screenShake)
+                    Toggle("Impact shockwave & window shake on hard/extreme hits", isOn: $settings.screenShake)
                         .onChange(of: settings.screenShake) { _, v in engine.applyScreenShake(v) }
                 }
                 .padding(6)
@@ -389,7 +499,7 @@ private struct FeedbackTab: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle("Combo announcer voice", isOn: $settings.comboAnnouncer)
                         .onChange(of: settings.comboAnnouncer) { _, v in engine.applyComboAnnouncer(v) }
-                    Toggle("Audio ducking (lower music during slap)", isOn: $settings.audioDucking)
+                    Toggle("Audio ducking (briefly lower system volume during slap)", isOn: $settings.audioDucking)
                         .onChange(of: settings.audioDucking) { _, v in engine.applyAudioDucking(v) }
                 }
                 .padding(6)
@@ -400,7 +510,7 @@ private struct FeedbackTab: View {
                     Toggle("Trackpad haptic feedback", isOn: $settings.hapticFeedback)
                         .onChange(of: settings.hapticFeedback) { _, v in engine.applyHaptic(v) }
                     if settings.hapticFeedback {
-                        Toggle("Morse-style patterns (accessibility)", isOn: $settings.hapticPatterns)
+                        Toggle("Morse-style intensity & combo patterns (accessibility)", isOn: $settings.hapticPatterns)
                             .onChange(of: settings.hapticPatterns) { _, v in engine.applyHapticPatterns(v) }
                             .padding(.leading, 20)
                     }
@@ -410,21 +520,23 @@ private struct FeedbackTab: View {
 
             GroupBox("Other") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Toggle("Idle taunts (speak after no slaps)", isOn: $settings.idleTaunts)
+                    Toggle("Idle taunts (speak after inactivity)", isOn: $settings.idleTaunts)
                         .onChange(of: settings.idleTaunts) { _, v in engine.applyIdleTaunts(v) }
                     if settings.idleTaunts {
-                        LabeledSlider(label: "After", value: $settings.idleMinutes,
-                                      range: 1...30, trailing: String(format: "%.0f min", settings.idleMinutes)) {
+                        LabeledSlider(
+                            label: "After",
+                            value: $settings.idleMinutes,
+                            range: 1...30,
+                            trailing: String(format: "%.0f min", settings.idleMinutes)
+                        ) {
                             engine.applyIdleMinutes(settings.idleMinutes)
                         }
                     }
-                    Toggle("Milestone notifications", isOn: $settings.notifications)
+                    Toggle("Milestone & combo record notifications", isOn: $settings.notifications)
                         .onChange(of: settings.notifications) { _, v in engine.applyNotifications(v) }
                 }
                 .padding(6)
             }
-
-            Spacer()
         }
         .padding()
     }
@@ -438,93 +550,157 @@ private struct FunTab: View {
     @ObservedObject var beatbox: BeatboxMode
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                // Challenges
-                GroupBox("Slap Challenges") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if let ch = challenge.activeChallenge, challenge.isRunning {
-                            HStack {
+        VStack(alignment: .leading, spacing: 16) {
+            // Challenges
+            GroupBox("Slap Challenges") {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let ch = challenge.activeChallenge, challenge.isRunning {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(ch.name).font(.subheadline.bold())
+                                Text(challenge.progressText).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(String(format: "%.1fs", challenge.timeRemaining))
+                                .font(.title3.bold().monospacedDigit())
+                                .foregroundStyle(challenge.timeRemaining < 5 ? .red : .primary)
+                        }
+                        ProgressView(value: challenge.progressFraction, total: 1.0)
+                        ProgressView(value: max(0, challenge.timeRemaining), total: ch.timeLimit)
+                            .tint(.orange)
+                        HStack {
+                            Button("Cancel") { challenge.cancel() }
+                                .foregroundStyle(.red)
+                                .controlSize(.small)
+                            Spacer()
+                            if !engine.isRunning {
+                                Text("Detection paused — starting automatically or use Test Slap")
+                                    .font(.caption2)
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                    } else if let result = challenge.result {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 8) {
+                                Image(systemName: result == .success ? "trophy.fill" : "xmark.circle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(result == .success ? .yellow : .red)
                                 VStack(alignment: .leading) {
-                                    Text(ch.name).font(.subheadline.bold())
-                                    Text(ch.description).font(.caption).foregroundStyle(.secondary)
+                                    Text(result == .success ? "Challenge Complete!" : "Time's Up!")
+                                        .font(.headline)
+                                    if let ch = challenge.activeChallenge {
+                                        Text("\(ch.name) — \(challenge.progressText)")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                            HStack(spacing: 10) {
+                                Button("Try Again") {
+                                    if !engine.isRunning { engine.start() }
+                                    challenge.retryLast()
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+
+                                Button("All Challenges") {
+                                    challenge.dismissResult()
+                                }
+                                .controlSize(.small)
+                            }
+                        }
+                    } else {
+                        ForEach(Challenge.presets) { ch in
+                            HStack {
+                                Image(systemName: challenge.completedChallengeIDs.contains(ch.id) ? "checkmark.seal.fill" : "circle")
+                                    .foregroundStyle(challenge.completedChallengeIDs.contains(ch.id) ? .green : .secondary)
+                                VStack(alignment: .leading) {
+                                    Text(ch.name).font(.caption.bold())
+                                    Text(ch.description).font(.caption2).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(String(format: "%.1fs", challenge.timeRemaining))
-                                    .font(.title3.bold().monospacedDigit())
+                                Button("Go") {
+                                    if !engine.isRunning { engine.start() }
+                                    challenge.start(challenge: ch)
+                                }
+                                .controlSize(.small)
                             }
-                            ProgressView(value: max(0, challenge.timeRemaining), total: ch.timeLimit)
-                            Button("Cancel") { challenge.cancel() }
-                                .foregroundStyle(.red).controlSize(.small)
-                        } else if let result = challenge.result {
-                            HStack {
-                                Image(systemName: result == .success ? "trophy.fill" : "xmark.circle")
-                                    .foregroundStyle(result == .success ? .yellow : .red)
-                                Text(result == .success ? "Challenge Complete!" : "Try Again!")
-                                    .font(.headline)
+                        }
+                    }
+                }
+                .padding(6)
+            }
+
+            // Beatbox
+            GroupBox("Beatbox Mode") {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Record a rhythm of slaps, then loop it at any speed.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    HStack(spacing: 8) {
+                        if beatbox.isRecordingPattern {
+                            Button("Stop Recording (\(beatbox.patternLength))") {
+                                beatbox.stopRecording()
                             }
+                            .foregroundStyle(.red)
+                            .controlSize(.small)
+                            Circle().fill(.red).frame(width: 8, height: 8)
+                        } else if beatbox.isPlaying {
+                            Button("Stop Playback") { beatbox.stopPlayback() }
+                                .foregroundStyle(.orange)
+                                .controlSize(.small)
                         } else {
-                            ForEach(Challenge.presets) { ch in
-                                HStack {
-                                    VStack(alignment: .leading) {
-                                        Text(ch.name).font(.caption.bold())
-                                        Text(ch.description).font(.caption2).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Button("Go") { challenge.start(challenge: ch) }
-                                        .controlSize(.small)
+                            Button("Record") {
+                                if !engine.isRunning { engine.start() }
+                                beatbox.startRecording()
+                            }
+                            .controlSize(.small)
+
+                            if beatbox.patternLength > 0 {
+                                Button("Play (\(beatbox.patternLength) beats)") {
+                                    beatbox.startPlayback()
                                 }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+
+                                Button("Clear") {
+                                    beatbox.clearPattern()
+                                }
+                                .controlSize(.small)
                             }
                         }
                     }
-                    .padding(6)
-                }
 
-                // Beatbox
-                GroupBox("Beatbox Mode") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Record a slap rhythm, then loop it.")
-                            .font(.caption).foregroundStyle(.secondary)
-                        HStack {
-                            if beatbox.isRecordingPattern {
-                                Button("Stop (\(beatbox.patternLength) beats)") {
-                                    beatbox.stopRecording()
-                                }
-                                .foregroundStyle(.red)
-                                Circle().fill(.red).frame(width: 8, height: 8)
-                            } else if beatbox.isPlaying {
-                                Button("Stop Playback") { beatbox.stopPlayback() }
-                                    .foregroundStyle(.orange)
-                            } else {
-                                Button("Record") { beatbox.startRecording() }
-                                if beatbox.patternLength > 0 {
-                                    Button("Play (\(beatbox.patternLength))") {
-                                        beatbox.startPlayback()
-                                    }
-                                }
-                            }
-                        }
+                    if beatbox.patternLength > 0 {
+                        LabeledSlider(
+                            label: "Speed",
+                            value: $beatbox.speedMultiplier,
+                            range: 0.5...2.0,
+                            trailing: String(format: "%.2fx", beatbox.speedMultiplier)
+                        ) { }
                     }
-                    .padding(6)
                 }
+                .padding(6)
+            }
 
-                // Debug
-                GroupBox("Debug") {
+            // Debug
+            GroupBox("Diagnostics") {
+                HStack(spacing: 10) {
                     Button("Open Accelerometer Visualizer") {
-                        openDebugWindow()
+                        DebugWindow.open(engine: engine)
                     }
                     .controlSize(.small)
-                    .padding(6)
+
+                    Button("Test Slap") {
+                        engine.simulateSlap(intensity: .hard)
+                    }
+                    .controlSize(.small)
                 }
-
-                Spacer()
+                .padding(6)
             }
-            .padding()
         }
-    }
-
-    private func openDebugWindow() {
-        DebugWindow.open(engine: engine)
+        .padding()
     }
 }
 
@@ -533,11 +709,12 @@ private struct FunTab: View {
 private struct StatsTab: View {
     @ObservedObject var stats: SlapStats
     @State private var showResetConfirm = false
+    @State private var copied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             GroupBox("This Session") {
-                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 6) {
+                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 6) {
                     GridRow {
                         Text("Slaps").foregroundStyle(.secondary)
                         Text("\(stats.sessionSlaps)").monospacedDigit().bold()
@@ -555,7 +732,7 @@ private struct StatsTab: View {
             }
 
             GroupBox("All Time") {
-                Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 6) {
+                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 6) {
                     GridRow {
                         Text("Total Slaps").foregroundStyle(.secondary)
                         Text("\(stats.allTimeSlaps)").monospacedDigit().bold()
@@ -576,25 +753,57 @@ private struct StatsTab: View {
                 .padding(6)
             }
 
+            GroupBox("Intensity Breakdown (All Time)") {
+                VStack(alignment: .leading, spacing: 6) {
+                    let total = max(1, stats.allTimeSlaps)
+                    ForEach(SlapIntensity.allCases, id: \.self) { level in
+                        let count = stats.allTimeCount(for: level)
+                        HStack(spacing: 8) {
+                            Text(level.label)
+                                .font(.caption)
+                                .frame(width: 60, alignment: .leading)
+                            ProgressView(value: Double(count), total: Double(total))
+                                .tint(barColor(for: level))
+                            Text("\(count)")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, alignment: .trailing)
+                        }
+                    }
+                }
+                .padding(6)
+            }
+
             HStack {
-                Button("Copy Stats") {
+                Button(copied ? "Copied!" : "Copy Stats") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(stats.exportText(), forType: .string)
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
                 }
                 .controlSize(.small)
+
                 Button("Reset All-Time") { showResetConfirm = true }
-                    .foregroundStyle(.red).controlSize(.small)
+                    .foregroundStyle(.red)
+                    .controlSize(.small)
             }
             .alert("Reset All-Time Stats?", isPresented: $showResetConfirm) {
                 Button("Cancel", role: .cancel) { }
                 Button("Reset", role: .destructive) { stats.resetAllTime() }
             } message: {
-                Text("This will permanently erase all your accumulated statistics.")
+                Text("This will permanently erase all accumulated statistics.")
             }
-
-            Spacer()
         }
         .padding()
+    }
+
+    private func barColor(for level: SlapIntensity) -> Color {
+        switch level {
+        case .light: return .yellow
+        case .medium: return .orange
+        case .hard: return .red
+        case .extreme: return .pink
+        }
     }
 }
 
@@ -603,122 +812,153 @@ private struct StatsTab: View {
 private struct AdvancedTab: View {
     @ObservedObject var engine: SlapEngine
     @ObservedObject var settings: SettingsStore
+    @ObservedObject var actions: SlapActions
     @StateObject private var recorder = SoundRecorder()
     @State private var recordIntensity = "Light"
     @State private var backupMessage = ""
-    private let intensityFolders = ["Light", "Medium", "Hard", "Extreme"]
+    @State private var backupSucceeded = true
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                GroupBox("USB Device Sounds") {
-                    Toggle("Play sound on USB plug/unplug", isOn: $settings.usbSounds)
-                        .onChange(of: settings.usbSounds) { _, v in engine.applyUSBSounds(v) }
-                        .padding(6)
-                }
-
-                GroupBox("Slap Actions") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Toggle("Run script on slap", isOn: $settings.slapActionsEnabled)
-                            .onChange(of: settings.slapActionsEnabled) { _, v in
-                                engine.applySlapActions(enabled: v, script: settings.slapActionScript)
-                            }
-                        if settings.slapActionsEnabled {
-                            HStack {
-                                TextField("Script path", text: $settings.slapActionScript)
-                                    .textFieldStyle(.roundedBorder)
-                                Button("Browse...") { browseScript() }
-                                    .controlSize(.small)
-                            }
-                            .onChange(of: settings.slapActionScript) { _, v in
-                                engine.applySlapActions(enabled: settings.slapActionsEnabled, script: v)
-                            }
-                            Text(".sh, .applescript, .scpt, .shortcut supported")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
+        VStack(alignment: .leading, spacing: 16) {
+            GroupBox("USB Device Sounds") {
+                Toggle("Play sound on USB plug / unplug", isOn: $settings.usbSounds)
+                    .onChange(of: settings.usbSounds) { _, v in engine.applyUSBSounds(v) }
                     .padding(6)
-                }
-
-                GroupBox("Record Custom Sound") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            if recorder.isRecording {
-                                Button("Stop") { recorder.stopRecording() }.foregroundStyle(.red)
-                                Circle().fill(.red).frame(width: 8, height: 8)
-                                Text("Recording...").font(.caption)
-                            } else {
-                                Button("Record from Mic") { recorder.startRecording() }
-                            }
-                        }
-                        if let url = recorder.recordedURL {
-                            HStack {
-                                Text(url.lastPathComponent).font(.caption).lineLimit(1)
-                                Spacer()
-                                Picker("", selection: $recordIntensity) {
-                                    ForEach(intensityFolders, id: \.self) { Text($0) }
-                                }
-                                .frame(width: 100)
-                                Button("Save to Custom") {
-                                    if recorder.saveToCustomPack(name: recordIntensity) { recorder.recordedURL = nil }
-                                }
-                                .controlSize(.small)
-                            }
-                        }
-                        if let error = recorder.error {
-                            Text(error).font(.caption).foregroundStyle(.red)
-                        }
-                    }
-                    .padding(6)
-                }
-
-                GroupBox("Backup") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Button("Backup to Keychain") {
-                                backupMessage = KeychainStore.backupSettings() ? "Backup saved" : "Backup failed"
-                            }
-                            .controlSize(.small)
-                            Button("Restore from Keychain") {
-                                if KeychainStore.restoreSettings() {
-                                    settings.objectWillChange.send()
-                                    settings.applyAll(to: engine)
-                                    backupMessage = "Settings restored"
-                                } else {
-                                    backupMessage = "No backup found"
-                                }
-                            }
-                            .controlSize(.small)
-                        }
-                        if !backupMessage.isEmpty {
-                            Text(backupMessage)
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(6)
-                }
-
-                GroupBox("Keyboard") {
-                    HStack {
-                        Text("Toggle detection")
-                        Spacer()
-                        Text("Ctrl + Shift + S").font(.caption.monospaced())
-                            .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(.quaternary).clipShape(RoundedRectangle(cornerRadius: 4))
-                    }
-                    .padding(6)
-                }
-
-                Spacer()
             }
-            .padding()
+
+            GroupBox("Slap Actions") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle("Run script on slap", isOn: $settings.slapActionsEnabled)
+                        .onChange(of: settings.slapActionsEnabled) { _, v in
+                            engine.applySlapActions(enabled: v, script: settings.slapActionScript)
+                        }
+                    if settings.slapActionsEnabled {
+                        HStack {
+                            TextField("Script path or shortcut.shortcut", text: $settings.slapActionScript)
+                                .textFieldStyle(.roundedBorder)
+                            Button("Browse…") { browseScript() }
+                                .controlSize(.small)
+                            Button("Test") { actions.testRun() }
+                                .controlSize(.small)
+                                .disabled(settings.slapActionScript.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                        .onChange(of: settings.slapActionScript) { _, v in
+                            engine.applySlapActions(enabled: settings.slapActionsEnabled, script: v)
+                        }
+                        Text("Supports shell scripts, Python/executable scripts, .applescript, .scpt, and .shortcut. Receives SLAPBACK_INTENSITY, SLAPBACK_INTENSITY_RAW, SLAPBACK_MAGNITUDE, SLAPBACK_COMBO.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        if !actions.lastStatus.isEmpty {
+                            Text(actions.lastStatus)
+                                .font(.caption)
+                                .foregroundStyle(actions.lastSucceeded ? .green : .red)
+                        }
+                    }
+                }
+                .padding(6)
+            }
+
+            GroupBox("Record Custom Sound") {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        if recorder.isRecording {
+                            Button("Stop") { recorder.stopRecording() }
+                                .foregroundStyle(.red)
+                                .controlSize(.small)
+                            Circle().fill(.red).frame(width: 8, height: 8)
+                            Text(String(format: "Recording… %.1fs", recorder.recordingDuration))
+                                .font(.caption.monospacedDigit())
+                        } else {
+                            Button("Record from Mic") { recorder.startRecording() }
+                                .controlSize(.small)
+                        }
+                    }
+                    if let url = recorder.recordedURL {
+                        HStack(spacing: 8) {
+                            Text(url.lastPathComponent)
+                                .font(.caption)
+                                .lineLimit(1)
+                            Spacer()
+                            Button(recorder.isPlayingPreview ? "Stop" : "Preview") {
+                                if recorder.isPlayingPreview { recorder.stopPreview() }
+                                else { recorder.previewRecording() }
+                            }
+                            .controlSize(.small)
+                            Picker("", selection: $recordIntensity) {
+                                ForEach(SoundPlayer.intensityFolderNames, id: \.self) { Text($0) }
+                            }
+                            .frame(width: 95)
+                            Button("Save") {
+                                if recorder.saveToCustomPack(name: recordIntensity) {
+                                    recorder.recordedURL = nil
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                        }
+                    }
+                    if let error = recorder.error {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+                .padding(6)
+            }
+
+            GroupBox("Keychain Backup") {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Button("Backup to Keychain") {
+                            let ok = KeychainStore.backupSettings()
+                            backupSucceeded = ok
+                            backupMessage = ok ? "Backup saved to Keychain." : "Backup failed."
+                        }
+                        .controlSize(.small)
+                        Button("Restore from Keychain") {
+                            if KeychainStore.restoreSettings() {
+                                settings.objectWillChange.send()
+                                settings.applyAll(to: engine)
+                                backupSucceeded = true
+                                backupMessage = "Settings restored."
+                            } else {
+                                backupSucceeded = false
+                                backupMessage = "No backup found in Keychain."
+                            }
+                        }
+                        .controlSize(.small)
+                    }
+                    if !backupMessage.isEmpty {
+                        Text(backupMessage)
+                            .font(.caption)
+                            .foregroundStyle(backupSucceeded ? .green : .red)
+                    }
+                }
+                .padding(6)
+            }
+
+            GroupBox("Global Shortcut") {
+                HStack {
+                    Text("Toggle detection")
+                    Spacer()
+                    Text("Ctrl + Shift + S")
+                        .font(.caption.monospaced())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(.quaternary)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                }
+                .padding(6)
+            }
         }
+        .padding()
     }
 
     private func browseScript() {
         let panel = NSOpenPanel()
         panel.title = "Select Script"
-        panel.allowedContentTypes = [.shellScript, .appleScript, .script]
+        panel.allowedContentTypes = [.shellScript, .appleScript, .script, .unixExecutable, .item]
+        panel.allowsMultipleSelection = false
         panel.begin { response in
             guard response == .OK, let url = panel.url else { return }
             settings.slapActionScript = url.path
@@ -726,7 +966,7 @@ private struct AdvancedTab: View {
     }
 }
 
-// MARK: - Reusable slider
+// MARK: - Reusable Slider
 
 private struct LabeledSlider: View {
     let label: String
@@ -741,8 +981,10 @@ private struct LabeledSlider: View {
                 .frame(width: 75, alignment: .leading)
             Slider(value: $value, in: range)
             Text(trailing)
-                .font(.caption).foregroundStyle(.secondary)
-                .frame(width: 60, alignment: .trailing)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .frame(width: 64, alignment: .trailing)
         }
         .onChange(of: value) { _, _ in onChange() }
     }

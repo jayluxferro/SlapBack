@@ -2,6 +2,7 @@ import SwiftUI
 import Combine
 import ServiceManagement
 
+@MainActor
 final class SettingsStore: ObservableObject {
     @AppStorage("sensitivity") var sensitivity: Double = 0.2
     @AppStorage("volume") var volume: Double = 0.7
@@ -9,10 +10,12 @@ final class SettingsStore: ObservableObject {
     @AppStorage("soundPack") var soundPackRaw: String = SoundPack.bundled.rawValue
     @AppStorage("bundledPack") var bundledPack: String = "all"
     @AppStorage("bundledFile") var bundledFile: String = ""
+    @AppStorage("customPack") var customPack: String = ""
     @AppStorage("dynamicVolume") var dynamicVolume: Bool = true
     @AppStorage("screenFlash") var screenFlash: Bool = true
     @AppStorage("confetti") var confetti: Bool = true
     @AppStorage("screenShake") var screenShake: Bool = false
+    @AppStorage("hudEnabled") var hudEnabled: Bool = true
     @AppStorage("showCountInMenuBar") var showCountInMenuBar: Bool = true
     @AppStorage("comboAnnouncer") var comboAnnouncer: Bool = true
     @AppStorage("usbSounds") var usbSounds: Bool = false
@@ -30,12 +33,22 @@ final class SettingsStore: ObservableObject {
     @AppStorage("launchAtLogin") var launchAtLogin: Bool = false
     @AppStorage("hasCompletedOnboarding") var hasCompletedOnboarding: Bool = false
 
+    @Published var loginItemError: String?
+
     var soundPack: SoundPack {
         get { SoundPack(rawValue: soundPackRaw) ?? .bundled }
         set { soundPackRaw = newValue.rawValue }
     }
 
-    @MainActor
+    init() {
+        syncLaunchAtLoginStatus()
+    }
+
+    func syncLaunchAtLoginStatus() {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
+        launchAtLogin = (SMAppService.mainApp.status == .enabled)
+    }
+
     func applyAll(to engine: SlapEngine) {
         engine.applySensitivity(sensitivity)
         engine.applyCooldown(cooldown)
@@ -43,10 +56,12 @@ final class SettingsStore: ObservableObject {
         engine.applySoundPack(soundPack)
         engine.applyBundledPack(bundledPack)
         engine.applyBundledFile(bundledFile)
+        engine.applyCustomPack(customPack)
         engine.applyDynamicVolume(dynamicVolume)
         engine.applyScreenFlash(screenFlash)
         engine.applyConfetti(confetti)
         engine.applyScreenShake(screenShake)
+        engine.applyHUD(hudEnabled)
         engine.applyComboAnnouncer(comboAnnouncer)
         engine.applyUSBSounds(usbSounds)
         engine.applyHaptic(hapticFeedback)
@@ -59,33 +74,59 @@ final class SettingsStore: ObservableObject {
         engine.applyHapticPatterns(hapticPatterns)
         engine.applyAutoCalibrate(autoCalibrate)
         engine.applySlapActions(enabled: slapActionsEnabled, script: slapActionScript)
+
+        engine.onAutoCalibratedSensitivity = { [weak self] adapted in
+            self?.sensitivity = adapted
+        }
     }
 
     func resetToDefaults() {
-        sensitivity = 0.2; volume = 0.7; cooldown = 0.7
-        soundPackRaw = SoundPack.bundled.rawValue; bundledPack = "all"; bundledFile = ""
-        dynamicVolume = true; screenFlash = true; confetti = true; screenShake = false
-        showCountInMenuBar = true; comboAnnouncer = true; usbSounds = false
-        hapticFeedback = true; idleTaunts = false; idleMinutes = 5.0
-        gestureDetection = false; audioDucking = false; focusAwareness = true
-        notifications = true; hapticPatterns = false; autoCalibrate = false
-        slapActionsEnabled = false; slapActionScript = ""
+        sensitivity = 0.2
+        volume = 0.7
+        cooldown = 0.7
+        soundPackRaw = SoundPack.bundled.rawValue
+        bundledPack = "all"
+        bundledFile = ""
+        customPack = ""
+        dynamicVolume = true
+        screenFlash = true
+        confetti = true
+        screenShake = false
+        hudEnabled = true
+        showCountInMenuBar = true
+        comboAnnouncer = true
+        usbSounds = false
+        hapticFeedback = true
+        idleTaunts = false
+        idleMinutes = 5.0
+        gestureDetection = false
+        audioDucking = false
+        focusAwareness = true
+        notifications = true
+        hapticPatterns = false
+        autoCalibrate = false
+        slapActionsEnabled = false
+        slapActionScript = ""
         objectWillChange.send()
     }
 
-    @MainActor
     func resetToDefaults(applying engine: SlapEngine) {
         resetToDefaults()
         applyAll(to: engine)
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
-        launchAtLogin = enabled
-        if #available(macOS 13.0, *) {
-            do {
-                if enabled { try SMAppService.mainApp.register() }
-                else { try SMAppService.mainApp.unregister() }
-            } catch { print("[SlapBack] Login item error: \(error)") }
+        loginItemError = nil
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            launchAtLogin = (SMAppService.mainApp.status == .enabled)
+        } catch {
+            loginItemError = "Could not update Login Item: \(error.localizedDescription)"
+            syncLaunchAtLoginStatus()
         }
     }
 }

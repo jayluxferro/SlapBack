@@ -38,7 +38,19 @@
 		FF000000000000C5 /* SlapChallenge.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000C6 /* SlapChallenge.swift */; };
 		FF000000000000D1 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000D2 /* KeychainStore.swift */; };
 		FF000000000000E1 /* WindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000E2 /* WindowManager.swift */; };
+		FF000000000000F1 /* SlapHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000F2 /* SlapHUD.swift */; };
+		TT00000000000011 /* SlapBackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TT00000000000012 /* SlapBackTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		TT00000000000020 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A4D1B4F08654800 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E22007BDCE834300;
+			remoteInfo = SlapBack;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		1A7A17AD26014A67 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
@@ -75,10 +87,20 @@
 		FF000000000000C6 /* SlapChallenge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlapChallenge.swift; sourceTree = "<group>"; };
 		FF000000000000D2 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		FF000000000000E2 /* WindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManager.swift; sourceTree = "<group>"; };
+		FF000000000000F2 /* SlapHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlapHUD.swift; sourceTree = "<group>"; };
+		TT00000000000002 /* SlapBackTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SlapBackTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		TT00000000000012 /* SlapBackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlapBackTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		CD6A69344B814500 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		TT00000000000004 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -92,6 +114,7 @@
 			isa = PBXGroup;
 			children = (
 				A7DC71D727634800 /* SlapBack.app */,
+				TT00000000000002 /* SlapBackTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -129,6 +152,7 @@
 				FF000000000000C6 /* SlapChallenge.swift */,
 				FF000000000000D2 /* KeychainStore.swift */,
 				FF000000000000E2 /* WindowManager.swift */,
+				FF000000000000F2 /* SlapHUD.swift */,
 				AFDED4049E2141EB /* SlapBack.entitlements */,
 				CCCCCC0000000002 /* Resources/Sounds */,
 				FF000000000000B2 /* Resources/AppIcon.icns */,
@@ -136,10 +160,19 @@
 			path = SlapBack;
 			sourceTree = "<group>";
 		};
+		TT00000000000010 /* SlapBackTests */ = {
+			isa = PBXGroup;
+			children = (
+				TT00000000000012 /* SlapBackTests.swift */,
+			);
+			path = SlapBackTests;
+			sourceTree = "<group>";
+		};
 		BB1FF52057354931 = {
 			isa = PBXGroup;
 			children = (
 				4A2E2C39148C4D91 /* SlapBack */,
+				TT00000000000010 /* SlapBackTests */,
 				39D3479443064495 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -164,6 +197,23 @@
 			productReference = A7DC71D727634800 /* SlapBack.app */;
 			productType = "com.apple.product-type.application";
 		};
+		TT00000000000001 /* SlapBackTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = TT00000000000030 /* Build configuration list for PBXNativeTarget "SlapBackTests" */;
+			buildPhases = (
+				TT00000000000003 /* Sources */,
+				TT00000000000004 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				TT00000000000021 /* PBXTargetDependency */,
+			);
+			name = SlapBackTests;
+			productName = SlapBackTests;
+			productReference = TT00000000000002 /* SlapBackTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -173,6 +223,11 @@
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1540;
 				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+					TT00000000000001 = {
+						TestTargetID = E22007BDCE834300;
+					};
+				};
 			};
 			buildConfigurationList = A674A437A8274523 /* Build configuration list for PBXProject "SlapBack" */;
 			compatibilityVersion = "Xcode 14.0";
@@ -188,6 +243,7 @@
 			projectRoot = "";
 			targets = (
 				E22007BDCE834300 /* SlapBack */,
+				TT00000000000001 /* SlapBackTests */,
 			);
 		};
 /* End PBXProject section */
@@ -238,10 +294,27 @@
 				FF000000000000C5 /* SlapChallenge.swift in Sources */,
 				FF000000000000D1 /* KeychainStore.swift in Sources */,
 				FF000000000000E1 /* WindowManager.swift in Sources */,
+				FF000000000000F1 /* SlapHUD.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		TT00000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				TT00000000000011 /* SlapBackTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		TT00000000000021 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E22007BDCE834300 /* SlapBack */;
+			targetProxy = TT00000000000020 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		AAAAAA0000000001 /* Debug */ = {
@@ -354,21 +427,22 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = SlapBack/SlapBack.entitlements;
-				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
+				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 3Y37VQ6H2R;
+				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SlapBack/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = SlapBack;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 Jay. MIT License.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.slapback.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -381,25 +455,63 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
 				CODE_SIGN_ENTITLEMENTS = SlapBack/SlapBack.entitlements;
-				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "Developer ID Application";
+				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 3Y37VQ6H2R;
+				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SlapBack/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = SlapBack;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 Jay. MIT License.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 2.0.0;
+				OTHER_CODE_SIGN_FLAGS = "--timestamp";
 				PRODUCT_BUNDLE_IDENTIFIER = com.slapback.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		TT00000000000031 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = 3Y37VQ6H2R;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.slapback.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SlapBack.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SlapBack";
+			};
+			name = Debug;
+		};
+		TT00000000000032 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = 3Y37VQ6H2R;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.slapback.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SlapBack.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SlapBack";
 			};
 			name = Release;
 		};
@@ -420,6 +532,15 @@
 			buildConfigurations = (
 				AAAAAA0000000001 /* Debug */,
 				AAAAAA0000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		TT00000000000030 /* Build configuration list for PBXNativeTarget "SlapBackTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				TT00000000000031 /* Debug */,
+				TT00000000000032 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

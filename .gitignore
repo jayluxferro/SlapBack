@@ -1,5 +1,7 @@
 # Xcode
 build/
+dist/
+tmp/
 DerivedData/
 *.xcuserdata
 xcuserdata/
@@ -15,6 +17,12 @@ xcuserdata/
 *.ipa
 *.dSYM.zip
 *.dSYM
+*.app/
+*.app.zip
+*.dmg
+*.pkg
+*.xcarchive
+SHA256SUMS.txt
 
 # macOS
 .DS_Store
@@ -25,15 +33,6 @@ xcuserdata/
 # Hopper Disassembler
 *.hop
 *.hop.mcpcache
-
-# App bundles (built output)
-*.app/
-
-# DMG
-*.dmg
-
-# Archives
-*.xcarchive
 
 # Swift Package Manager
 .build/

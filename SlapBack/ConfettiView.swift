@@ -1,10 +1,12 @@
 import AppKit
 
+@MainActor
 final class ConfettiManager {
     var enabled: Bool = true
     private var windows: [NSPanel] = []
+    private var dismissWorkItem: DispatchWorkItem?
 
-    /// Trigger confetti on hard hits or high combos
+    /// Trigger confetti on hard hits or high combos.
     func trigger(intensity: SlapIntensity, comboCount: Int) {
         guard enabled else { return }
         guard intensity >= .hard || comboCount >= 3 else { return }
@@ -13,20 +15,25 @@ final class ConfettiManager {
         let particleCount = switch intensity {
         case .light: 0
         case .medium: 0
-        case .hard: 40
-        case .extreme: 80
+        case .hard: 45
+        case .extreme: 90
         }
-        let count = max(particleCount, comboCount * 15)
+        let count = min(140, max(particleCount, comboCount * 15))
         guard count > 0 else { return }
 
-        DispatchQueue.main.async { [weak self] in
-            self?.showConfetti(count: count)
-        }
+        showConfetti(count: count)
+    }
+
+    func stop() {
+        dismissWorkItem?.cancel()
+        dismissWorkItem = nil
+        teardownPanels()
     }
 
     private func showConfetti(count: Int) {
-        windows.forEach { $0.orderOut(nil) }
-        windows.removeAll()
+        dismissWorkItem?.cancel()
+        dismissWorkItem = nil
+        teardownPanels()
 
         for screen in NSScreen.screens {
             let frame = screen.frame
@@ -34,16 +41,20 @@ final class ConfettiManager {
             let panel = NSPanel(
                 contentRect: frame,
                 styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered, defer: false
+                backing: .buffered,
+                defer: false
             )
             panel.level = .statusBar
             panel.backgroundColor = .clear
             panel.isOpaque = false
             panel.hasShadow = false
             panel.ignoresMouseEvents = true
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
-            let confettiView = ConfettiAnimationView(frame: NSRect(origin: .zero, size: frame.size), particleCount: count)
+            let confettiView = ConfettiAnimationView(
+                frame: NSRect(origin: .zero, size: frame.size),
+                particleCount: count
+            )
             panel.contentView = confettiView
             panel.orderFrontRegardless()
             windows.append(panel)
@@ -51,17 +62,28 @@ final class ConfettiManager {
             confettiView.startAnimation()
         }
 
-        let capturedWindows = windows
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
-            for panel in capturedWindows { panel.orderOut(nil) }
-            self?.windows.removeAll()
+        let workItem = DispatchWorkItem { [weak self] in
+            self?.teardownPanels()
         }
+        dismissWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: workItem)
+    }
+
+    private func teardownPanels() {
+        for panel in windows {
+            if let confettiView = panel.contentView as? ConfettiAnimationView {
+                confettiView.stopAnimation()
+            }
+            panel.orderOut(nil)
+            panel.contentView = nil
+        }
+        windows.removeAll()
     }
 }
 
 // MARK: - Confetti Animation View
 
-private class ConfettiAnimationView: NSView {
+private final class ConfettiAnimationView: NSView {
     private var particles: [ConfettiParticle] = []
     private var animationTimer: Timer?
     private let particleCount: Int
@@ -88,45 +110,57 @@ private class ConfettiAnimationView: NSView {
         super.init(frame: frame)
         wantsLayer = true
     }
+
     required init?(coder: NSCoder) { fatalError() }
 
     func startAnimation() {
-        let colors: [NSColor] = [.systemRed, .systemOrange, .systemYellow, .systemGreen, .systemBlue, .systemPurple, .systemPink]
+        stopAnimation()
+        let colors: [NSColor] = [
+            .systemRed, .systemOrange, .systemYellow,
+            .systemGreen, .systemBlue, .systemPurple, .systemPink
+        ]
         let centerX = bounds.midX
         let topY = bounds.maxY
+        let spread = min(bounds.width * 0.35, 320)
 
         particles = (0..<particleCount).map { _ in
             ConfettiParticle(
-                x: centerX + CGFloat.random(in: -200...200),
-                y: topY + CGFloat.random(in: 0...100),
-                vx: CGFloat.random(in: -4...4),
+                x: centerX + CGFloat.random(in: -spread...spread),
+                y: topY + CGFloat.random(in: 0...80),
+                vx: CGFloat.random(in: -4.5...4.5),
                 vy: CGFloat.random(in: -12 ... -4),
                 rotation: CGFloat.random(in: 0...360),
                 rotationSpeed: CGFloat.random(in: -8...8),
-                size: CGFloat.random(in: 4...10),
+                size: CGFloat.random(in: 5...11),
                 color: colors.randomElement() ?? .systemRed,
                 shape: ConfettiParticle.Shape.allCases.randomElement() ?? .rectangle
             )
         }
 
-        // Use timer for animation (simpler than CVDisplayLink for this use case)
-        animationTimer = Timer.scheduledTimer(withTimeInterval: 1.0/60.0, repeats: true) { [weak self] timer in
-            guard let self, self.window != nil else { timer.invalidate(); return }
+        animationTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
             self.updateParticles()
             self.needsDisplay = true
         }
+    }
+
+    func stopAnimation() {
+        animationTimer?.invalidate()
+        animationTimer = nil
     }
 
     private func updateParticles() {
         for i in particles.indices {
             particles[i].x += particles[i].vx
             particles[i].y += particles[i].vy
-            particles[i].vy -= 0.15 // gravity
-            particles[i].vx *= 0.99  // air resistance
+            particles[i].vy -= 0.16
+            particles[i].vx *= 0.99
             particles[i].rotation += particles[i].rotationSpeed
-            // Fade out as they fall below midpoint
             if particles[i].y < bounds.midY {
-                particles[i].alpha = max(0, particles[i].alpha - 0.02)
+                particles[i].alpha = max(0, particles[i].alpha - 0.022)
             }
         }
     }
@@ -144,18 +178,22 @@ private class ConfettiAnimationView: NSView {
             let s = p.size
             switch p.shape {
             case .rectangle:
-                ctx.fill(CGRect(x: -s/2, y: -s/4, width: s, height: s/2))
+                ctx.fill(CGRect(x: -s / 2, y: -s / 4, width: s, height: s / 2))
             case .circle:
-                ctx.fillEllipse(in: CGRect(x: -s/3, y: -s/3, width: s*0.66, height: s*0.66))
+                ctx.fillEllipse(in: CGRect(x: -s / 3, y: -s / 3, width: s * 0.66, height: s * 0.66))
             case .triangle:
                 ctx.beginPath()
-                ctx.move(to: CGPoint(x: 0, y: s/2))
-                ctx.addLine(to: CGPoint(x: -s/2, y: -s/2))
-                ctx.addLine(to: CGPoint(x: s/2, y: -s/2))
+                ctx.move(to: CGPoint(x: 0, y: s / 2))
+                ctx.addLine(to: CGPoint(x: -s / 2, y: -s / 2))
+                ctx.addLine(to: CGPoint(x: s / 2, y: -s / 2))
                 ctx.closePath()
                 ctx.fillPath()
             }
             ctx.restoreGState()
         }
+    }
+
+    deinit {
+        animationTimer?.invalidate()
     }
 }

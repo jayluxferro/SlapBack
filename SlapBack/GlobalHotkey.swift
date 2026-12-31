@@ -4,35 +4,90 @@ import Carbon
 final class GlobalHotkey {
     private var eventHandler: EventHandlerRef?
     private var hotKeyRef: EventHotKeyRef?
+    private(set) var isRegistered = false
     var onToggle: (() -> Void)?
 
-    /// Register Ctrl+Shift+S as global hotkey
-    func register() {
-        var hotKeyID = EventHotKeyID(signature: OSType(0x534C4150), id: 1) // "SLAP"
+    private static let signature: OSType = 0x534C4150 // "SLAP"
+    private static let hotKeyIdentifier: UInt32 = 1
 
-        var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+    /// Register Ctrl+Shift+S as global hotkey (idempotent).
+    @discardableResult
+    func register() -> Bool {
+        unregister()
+
+        let hotKeyID = EventHotKeyID(signature: Self.signature, id: Self.hotKeyIdentifier)
+        var eventType = EventTypeSpec(
+            eventClass: OSType(kEventClassKeyboard),
+            eventKind: UInt32(kEventHotKeyPressed)
+        )
 
         let handlerBlock: EventHandlerUPP = { _, event, userData -> OSStatus in
-            guard let userData else { return OSStatus(eventNotHandledErr) }
+            guard let userData, let event else { return OSStatus(eventNotHandledErr) }
+            var pressedID = EventHotKeyID()
+            let status = GetEventParameter(
+                event,
+                EventParamName(kEventParamDirectObject),
+                EventParamType(typeEventHotKeyID),
+                nil,
+                MemoryLayout<EventHotKeyID>.size,
+                nil,
+                &pressedID
+            )
+            guard status == noErr,
+                  pressedID.signature == GlobalHotkey.signature,
+                  pressedID.id == GlobalHotkey.hotKeyIdentifier else {
+                return OSStatus(eventNotHandledErr)
+            }
             let hotkey = Unmanaged<GlobalHotkey>.fromOpaque(userData).takeUnretainedValue()
             hotkey.onToggle?()
             return noErr
         }
 
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
-        InstallEventHandler(GetApplicationEventTarget(), handlerBlock, 1, &eventType, selfPtr, &eventHandler)
+        let installStatus = InstallEventHandler(
+            GetApplicationEventTarget(),
+            handlerBlock,
+            1,
+            &eventType,
+            selfPtr,
+            &eventHandler
+        )
+        guard installStatus == noErr else {
+            unregister()
+            return false
+        }
 
-        // Ctrl+Shift+S: modifiers = controlKey + shiftKey, keyCode = 1 (S)
         let modifiers: UInt32 = UInt32(controlKey | shiftKey)
-        RegisterEventHotKey(UInt32(kVK_ANSI_S), modifiers, hotKeyID, GetApplicationEventTarget(), 0, &hotKeyRef)
+        let regStatus = RegisterEventHotKey(
+            UInt32(kVK_ANSI_S),
+            modifiers,
+            hotKeyID,
+            GetApplicationEventTarget(),
+            0,
+            &hotKeyRef
+        )
+        guard regStatus == noErr else {
+            unregister()
+            return false
+        }
 
-        print("[SlapBack] Global hotkey registered: Ctrl+Shift+S")
+        isRegistered = true
+        return true
     }
 
     func unregister() {
-        if let hotKeyRef { UnregisterEventHotKey(hotKeyRef); self.hotKeyRef = nil }
-        if let eventHandler { RemoveEventHandler(eventHandler); self.eventHandler = nil }
+        if let hotKeyRef {
+            UnregisterEventHotKey(hotKeyRef)
+            self.hotKeyRef = nil
+        }
+        if let eventHandler {
+            RemoveEventHandler(eventHandler)
+            self.eventHandler = nil
+        }
+        isRegistered = false
     }
 
-    deinit { unregister() }
+    deinit {
+        unregister()
+    }
 }

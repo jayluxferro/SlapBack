@@ -1,37 +1,66 @@
 import AppKit
 import SwiftUI
 
-/// Centralized window management. Avoids NSWindowTransformAnimation dealloc crashes
-/// by disabling animations and using orderOut instead of close.
+/// Centralized window management. Handles minimized windows, resizable frames, and safe close cleanup.
 @MainActor
 final class WindowManager: NSObject, NSWindowDelegate {
     static let shared = WindowManager()
     private var windows: [String: NSWindow] = [:]
 
-    func open(id: String, title: String, width: CGFloat, height: CGFloat, content: @escaping () -> NSView) {
-        if let existing = windows[id], existing.isVisible {
+    func open(
+        id: String,
+        title: String,
+        width: CGFloat,
+        height: CGFloat,
+        resizable: Bool = false,
+        minSize: NSSize? = nil,
+        content: @escaping () -> NSView
+    ) {
+        if let existing = windows[id] {
+            if existing.isMiniaturized {
+                existing.deminiaturize(nil)
+            }
             existing.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.activate()
             return
+        }
+
+        var styleMask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
+        if resizable {
+            styleMask.insert(.resizable)
         }
 
         let w = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: width, height: height),
-            styleMask: [.titled, .closable, .miniaturizable],
-            backing: .buffered, defer: false
+            styleMask: styleMask,
+            backing: .buffered,
+            defer: false
         )
         w.title = title
         w.center()
         w.animationBehavior = .none
+        if let minSize {
+            w.minSize = minSize
+        } else if resizable {
+            w.minSize = NSSize(width: width * 0.85, height: height * 0.85)
+        }
         w.delegate = self
         w.contentView = content()
         w.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         windows[id] = w
     }
 
-    func openSwiftUI<V: View>(id: String, title: String, width: CGFloat, height: CGFloat, view: V) {
-        open(id: id, title: title, width: width, height: height) {
+    func openSwiftUI<V: View>(
+        id: String,
+        title: String,
+        width: CGFloat,
+        height: CGFloat,
+        resizable: Bool = false,
+        minSize: NSSize? = nil,
+        view: V
+    ) {
+        open(id: id, title: title, width: width, height: height, resizable: resizable, minSize: minSize) {
             NSHostingView(rootView: view)
         }
     }
@@ -46,10 +75,8 @@ final class WindowManager: NSObject, NSWindowDelegate {
     // MARK: - NSWindowDelegate
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        // Hide instead of close to avoid animation dealloc crash
         sender.orderOut(nil)
         sender.contentView = nil
-        // Remove from our tracking
         windows = windows.filter { $0.value !== sender }
         return false
     }

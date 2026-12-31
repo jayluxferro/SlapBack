@@ -1,9 +1,11 @@
 import SwiftUI
 
 struct OnboardingView: View {
+    @ObservedObject var engine: SlapEngine
+    @ObservedObject var settings: SettingsStore
     @Binding var hasCompletedOnboarding: Bool
-    @AppStorage("volume") private var volume: Double = 0.7
     @State private var page = 0
+    @State private var initialSlapCount = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,7 +37,16 @@ struct OnboardingView: View {
             }
             .padding()
         }
-        .frame(width: 420, height: 340)
+        .frame(width: 440, height: 360)
+        .onChange(of: page) { _, newPage in
+            if newPage == 2 {
+                initialSlapCount = engine.slapCount
+                settings.applyAll(to: engine)
+                if !engine.isRunning {
+                    engine.start()
+                }
+            }
+        }
     }
 
     private var welcomePage: some View {
@@ -49,7 +60,7 @@ struct OnboardingView: View {
             Text("Your Mac hits back.")
                 .font(.headline)
                 .foregroundStyle(.secondary)
-            Text("Slap your MacBook and it responds with sounds, screen flashes, and combo tracking.")
+            Text("Slap your MacBook and it responds with sounds, screen flashes, HUD combos, and haptic feedback.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -66,50 +77,63 @@ struct OnboardingView: View {
                 .foregroundStyle(.blue)
             Text("Lives in Your Menu Bar")
                 .font(.title2.bold())
-            Text("SlapBack runs quietly in the menu bar. Click the hand icon to access controls, change sound packs, and adjust sensitivity.")
+            Text("SlapBack runs quietly in the menu bar. Click the hand icon to adjust volume, change sound packs, or pause detection.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
-            HStack(spacing: 20) {
+            HStack(spacing: 12) {
                 Label("Ctrl+Shift+S", systemImage: "keyboard")
-                Text("Toggle detection")
+                    .font(.caption.monospaced())
+                Text("Toggle detection anytime")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .font(.caption)
-            .padding(.top, 8)
+            .padding(.top, 6)
             Spacer()
         }
     }
 
     private var tryItPage: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             Spacer()
-            Image(systemName: "hand.point.up.left.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(.orange)
-            Text("Give It a Slap!")
+            Image(systemName: detectedLiveSlap ? "checkmark.circle.fill" : "hand.point.up.left.fill")
+                .font(.system(size: 46))
+                .foregroundStyle(detectedLiveSlap ? .green : .orange)
+            Text(detectedLiveSlap ? "Nice Slap!" : "Give It a Slap!")
                 .font(.title2.bold())
-            Text("Slap the area next to your trackpad. Harder slaps make louder sounds and trigger combos!")
+            Text("Tap next to your trackpad, or click Test Slap below to preview your sound and effects.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
+                .padding(.horizontal, 36)
+
             HStack {
                 Image(systemName: "speaker.wave.2")
-                Slider(value: $volume, in: 0...1)
-                Text(String(format: "%.0f%%", volume * 100))
-                    .font(.caption).monospacedDigit().frame(width: 35)
+                Slider(value: $settings.volume, in: 0...1)
+                Text(String(format: "%.0f%%", settings.volume * 100))
+                    .font(.caption).monospacedDigit().frame(width: 36)
             }
-            .padding(.horizontal, 60)
-            .padding(.top, 8)
-            .onChange(of: volume) { _, v in
-                AppState.engine.applyVolume(Float(v))
+            .padding(.horizontal, 56)
+            .onChange(of: settings.volume) { _, v in
+                engine.applyVolume(Float(v))
             }
-            Label("Turn down if in public!", systemImage: "speaker.wave.3")
-                .font(.caption.bold())
-                .foregroundStyle(.orange)
+
+            HStack(spacing: 12) {
+                Button("Test Slap") {
+                    engine.simulateSlap(intensity: .medium)
+                }
+                .controlSize(.small)
+
+                Label("Turn down if in public!", systemImage: "speaker.wave.3")
+                    .font(.caption.bold())
+                    .foregroundStyle(.orange)
+            }
             Spacer()
         }
+    }
+
+    private var detectedLiveSlap: Bool {
+        engine.slapCount > initialSlapCount
     }
 }

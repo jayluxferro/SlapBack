@@ -1,21 +1,46 @@
 import Foundation
 import Security
 
-/// Stores app configuration in the macOS Keychain for secure persistence
+/// Stores app configuration in the macOS Keychain for secure backup and restore.
 final class KeychainStore {
     private static let service = "com.slapback.app"
 
+    private static let doubleKeys: Set<String> = [
+        "sensitivity", "volume", "cooldown", "idleMinutes"
+    ]
+    private static let boolKeys: Set<String> = [
+        "dynamicVolume", "screenFlash", "confetti", "screenShake", "hudEnabled",
+        "showCountInMenuBar", "comboAnnouncer", "usbSounds", "hapticFeedback",
+        "hapticPatterns", "idleTaunts", "gestureDetection", "audioDucking",
+        "focusAwareness", "notifications", "autoCalibrate", "slapActions"
+    ]
+    private static let stringKeys: Set<String> = [
+        "soundPack", "bundledPack", "bundledFile", "customPack", "slapActionScript"
+    ]
+
     static func save(key: String, value: String) -> Bool {
         guard let data = value.data(using: .utf8) else { return false }
-        delete(key: key) // Remove existing first
-        let query: [String: Any] = [
+
+        // Atomic update-or-add so an existing backup is never lost if update fails.
+        let matchQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: key,
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
+            kSecAttrAccount as String: key
         ]
-        return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
+        let attributes: [String: Any] = [
+            kSecValueData as String: data
+        ]
+        let updateStatus = SecItemUpdate(matchQuery as CFDictionary, attributes as CFDictionary)
+        if updateStatus == errSecSuccess {
+            return true
+        }
+        if updateStatus == errSecItemNotFound {
+            var addQuery = matchQuery
+            addQuery[kSecValueData as String] = data
+            addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            return SecItemAdd(addQuery as CFDictionary, nil) == errSecSuccess
+        }
+        return false
     }
 
     static func load(key: String) -> String? {
@@ -39,38 +64,39 @@ final class KeychainStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: key
         ]
-        return SecItemDelete(query as CFDictionary) == errSecSuccess
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 
     // MARK: - Config Backup/Restore
 
-    /// Export all UserDefaults settings to Keychain as a JSON blob
-    static func backupSettings() -> Bool {
-        let keys = [
-            "sensitivity", "volume", "cooldown", "soundPack", "bundledPack",
-            "bundledFile", "dynamicVolume", "screenFlash", "confetti", "screenShake",
-            "showCountInMenuBar", "comboAnnouncer", "usbSounds", "hapticFeedback",
-            "hapticPatterns", "idleTaunts", "idleMinutes", "gestureDetection",
-            "audioDucking", "focusAwareness", "notifications", "autoCalibrate",
-            "slapActions", "slapActionScript"
-        ]
+    static func backupSettings(defaults: UserDefaults = .standard) -> Bool {
+        let allKeys = doubleKeys.union(boolKeys).union(stringKeys)
         var dict: [String: Any] = [:]
-        let ud = UserDefaults.standard
-        for key in keys {
-            if let val = ud.object(forKey: key) { dict[key] = val }
+        for key in allKeys {
+            if let val = defaults.object(forKey: key) {
+                dict[key] = val
+            }
         }
-        guard let data = try? JSONSerialization.data(withJSONObject: dict),
+        guard let data = try? JSONSerialization.data(withJSONObject: dict, options: [.sortedKeys]),
               let json = String(data: data, encoding: .utf8) else { return false }
         return save(key: "settings_backup", value: json)
     }
 
-    /// Restore settings from Keychain backup
-    static func restoreSettings() -> Bool {
+    static func restoreSettings(defaults: UserDefaults = .standard) -> Bool {
         guard let json = load(key: "settings_backup"),
               let data = json.data(using: .utf8),
               let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
-        let ud = UserDefaults.standard
-        for (key, value) in dict { ud.set(value, forKey: key) }
+
+        for (key, value) in dict {
+            if doubleKeys.contains(key), let num = value as? Double {
+                defaults.set(num, forKey: key)
+            } else if boolKeys.contains(key), let flag = value as? Bool {
+                defaults.set(flag, forKey: key)
+            } else if stringKeys.contains(key), let str = value as? String {
+                defaults.set(str, forKey: key)
+            }
+        }
         return true
     }
 }

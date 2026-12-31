@@ -1,10 +1,12 @@
 import AppKit
 
 /// Triggers Force Touch trackpad haptic feedback on slap detection.
-/// Supports morse-like patterns for accessibility.
+/// Supports morse-style patterns for accessibility.
+@MainActor
 final class HapticManager {
     var enabled: Bool = true
     var patternsEnabled: Bool = false
+    private var pendingWorkItems: [DispatchWorkItem] = []
 
     func trigger(intensity: SlapIntensity) {
         guard enabled else { return }
@@ -18,12 +20,18 @@ final class HapticManager {
 
     func triggerComboPattern(count: Int) {
         guard enabled, patternsEnabled else { return }
-        // Rapid-fire haptics for combo count
         for i in 0..<min(count, 5) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.08) {
+            let item = DispatchWorkItem {
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             }
+            pendingWorkItems.append(item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.08, execute: item)
         }
+    }
+
+    func cancelPending() {
+        pendingWorkItems.forEach { $0.cancel() }
+        pendingWorkItems.removeAll()
     }
 
     private func triggerSingle(intensity: SlapIntensity) {
@@ -37,9 +45,10 @@ final class HapticManager {
         NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
     }
 
-    /// Morse-style pattern: short-long for intensity levels
-    /// Light = dot, Medium = dash, Hard = dot-dot-dash, Extreme = dash-dash-dash
+    /// Morse-style pattern: short-long for intensity levels.
+    /// Light = dot, Medium = dash, Hard = dot-dot-dash, Extreme = dash-dash-dash.
     private func triggerPattern(intensity: SlapIntensity) {
+        cancelPending()
         let pattern: [(NSHapticFeedbackManager.FeedbackPattern, TimeInterval)]
         switch intensity {
         case .light:
@@ -52,9 +61,11 @@ final class HapticManager {
             pattern = [(.alignment, 0), (.alignment, 0.1), (.alignment, 0.2)]
         }
         for (feedback, delay) in pattern {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            let item = DispatchWorkItem {
                 NSHapticFeedbackManager.defaultPerformer.perform(feedback, performanceTime: .now)
             }
+            pendingWorkItems.append(item)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
         }
     }
 }
