@@ -20,6 +20,7 @@ struct CalibrationView: View {
         }
         .frame(width: 400, height: 300)
         .padding()
+        .tint(SperixBrand.accent)
         .onDisappear { finishCalibrationSession() }
     }
 
@@ -27,7 +28,7 @@ struct CalibrationView: View {
         VStack(spacing: 16) {
             Image(systemName: "wand.and.stars")
                 .font(.system(size: 40))
-                .foregroundStyle(.blue)
+                .foregroundStyle(SperixBrand.accent)
             Text("Calibration Wizard")
                 .font(.title2.bold())
             Text("We'll calibrate sensitivity for your MacBook.\nYou'll perform a gentle tap and a firm slap.")
@@ -36,7 +37,7 @@ struct CalibrationView: View {
             if let error = engine.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(SperixBrand.crimsonText)
                     .multilineTextAlignment(.center)
             }
             Spacer()
@@ -46,7 +47,7 @@ struct CalibrationView: View {
                 startCalibrationSession()
                 step = 1
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(SperixButtonStyle(role: .primary))
         }
     }
 
@@ -54,7 +55,7 @@ struct CalibrationView: View {
         VStack(spacing: 14) {
             Image(systemName: "hand.tap")
                 .font(.system(size: 40))
-                .foregroundStyle(.orange)
+                .foregroundStyle(SperixBrand.accent)
             Text("Step 1: Light Tap")
                 .font(.title2.bold())
             Text("Give the area beside your trackpad a gentle tap.")
@@ -62,14 +63,15 @@ struct CalibrationView: View {
             if lightMag > 0 {
                 Text(String(format: "Detected: %.3fg", lightMag))
                     .font(.headline.monospacedDigit())
-                    .foregroundStyle(.green)
+                    .foregroundStyle(SperixBrand.accent)
                 HStack(spacing: 12) {
                     Button("Retry") { lightMag = 0 }
+                        .buttonStyle(SperixButtonStyle(role: .secondary))
                     Button("Next") {
                         hardMag = 0
                         step = 2
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(SperixButtonStyle(role: .primary))
                 }
             } else {
                 ProgressView().scaleEffect(0.8)
@@ -83,7 +85,7 @@ struct CalibrationView: View {
         VStack(spacing: 14) {
             Image(systemName: "hand.raised.fill")
                 .font(.system(size: 40))
-                .foregroundStyle(.red)
+                .foregroundStyle(SperixBrand.crimsonText)
             Text("Step 2: Hard Slap")
                 .font(.title2.bold())
             Text("Now give it a firm slap.")
@@ -91,15 +93,16 @@ struct CalibrationView: View {
             if hardMag > 0 {
                 Text(String(format: "Detected: %.3fg", hardMag))
                     .font(.headline.monospacedDigit())
-                    .foregroundStyle(.green)
+                    .foregroundStyle(SperixBrand.accent)
                 HStack(spacing: 12) {
                     Button("Retry") { hardMag = 0 }
+                        .buttonStyle(SperixButtonStyle(role: .secondary))
                     Button("Apply") {
                         applyCalibration()
                         finishCalibrationSession()
                         step = 3
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(SperixButtonStyle(role: .primary))
                 }
             } else {
                 ProgressView().scaleEffect(0.8)
@@ -113,7 +116,7 @@ struct CalibrationView: View {
         VStack(spacing: 16) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 40))
-                .foregroundStyle(.green)
+                .foregroundStyle(SperixBrand.accent)
             Text("Calibrated!")
                 .font(.title2.bold())
             Text(String(format: "Sensitivity: %.0f%%   Cooldown: %.1fs",
@@ -125,7 +128,7 @@ struct CalibrationView: View {
                 finishCalibrationSession()
                 WindowManager.shared.close(id: "calibration")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(SperixButtonStyle(role: .primary))
         }
     }
 

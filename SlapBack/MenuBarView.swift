@@ -10,7 +10,7 @@ struct MenuBarView: View {
             // Header & live status
             HStack(spacing: 8) {
                 Circle()
-                    .fill(engine.isRunning ? Color.green : Color.secondary)
+                    .fill(engine.isRunning ? SperixBrand.accent : Color.secondary)
                     .frame(width: 8, height: 8)
                 Text(engine.isRunning ? "Listening" : "Paused")
                     .font(.headline)
@@ -18,17 +18,17 @@ struct MenuBarView: View {
                 if engine.currentCombo.tier != .none {
                     Text("\(engine.currentCombo.count)x \(engine.currentCombo.tier.rawValue)")
                         .font(.caption.bold())
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Color.orange.opacity(0.18), in: Capsule())
-                        .foregroundStyle(.orange)
+                        .background(SperixBrand.crimsonSoftBackground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .foregroundStyle(SperixBrand.crimsonText)
                 } else if let gesture = engine.lastGesture {
                     Text(gesture.rawValue)
                         .font(.caption.bold())
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Color.blue.opacity(0.16), in: Capsule())
-                        .foregroundStyle(.blue)
+                        .background(SperixBrand.prussianSoftBackground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .foregroundStyle(SperixBrand.accent)
                 }
             }
 
@@ -38,7 +38,7 @@ struct MenuBarView: View {
                     .monospacedDigit()
                 Spacer()
                 if let intensity = engine.lastIntensity {
-                    Text("\(intensity.label) · \(String(format: "%.2fg", engine.lastMagnitude))")
+                    Text("\(intensity.label) — \(String(format: "%.2fg", engine.lastMagnitude))")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
@@ -185,9 +185,7 @@ struct MenuBarView: View {
                     Label(engine.isRunning ? "Pause" : "Start", systemImage: engine.isRunning ? "pause.fill" : "play.fill")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(engine.isRunning ? .orange : .green)
-                .controlSize(.small)
+                .buttonStyle(SperixButtonStyle(role: engine.isRunning ? .crimson : .primary, compact: true))
 
                 Button {
                     engine.simulateSlap(intensity: .hard)
@@ -195,8 +193,7 @@ struct MenuBarView: View {
                     Label("Test Slap", systemImage: "hand.tap")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(SperixButtonStyle(role: .secondary, compact: true))
             }
 
             HStack {
@@ -239,6 +236,7 @@ struct MenuBarView: View {
         }
         .padding(14)
         .frame(width: 290)
+        .tint(SperixBrand.accent)
         .onAppear {
             customPacks = SoundPlayer.customPacks()
         }

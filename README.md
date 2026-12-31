@@ -140,6 +140,7 @@ SlapBack/
 ├── SoundRecorder.swift        Mic recorder with TCC permission & preview
 ├── SoundPackImporter.swift    Async sanitized .zip pack importer
 ├── SlapHUD.swift              Floating non-activating combo & intensity HUD
+├── BrandTheme.swift           SPERIXLABS brand palette & high-contrast button styles
 ├── ScreenFlash.swift          Multi-monitor border flash overlay
 ├── ScreenShake.swift          Multi-monitor impact shockwave & window shake
 ├── ConfettiView.swift         Multi-monitor particle confetti overlay

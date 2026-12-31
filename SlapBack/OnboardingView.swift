@@ -27,17 +27,18 @@ struct OnboardingView: View {
                 Spacer()
                 if page < 2 {
                     Button("Next") { withAnimation { page += 1 } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(SperixButtonStyle(role: .primary))
                 } else {
                     Button("Start Slapping") {
                         hasCompletedOnboarding = true
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(SperixButtonStyle(role: .primary))
                 }
             }
             .padding()
         }
         .frame(width: 440, height: 360)
+        .tint(SperixBrand.accent)
         .onChange(of: page) { _, newPage in
             if newPage == 2 {
                 initialSlapCount = engine.slapCount
@@ -54,7 +55,7 @@ struct OnboardingView: View {
             Spacer()
             Image(systemName: "hand.raised.fill")
                 .font(.system(size: 56))
-                .foregroundStyle(.blue)
+                .foregroundStyle(SperixBrand.accent)
             Text("Welcome to SlapBack")
                 .font(.title.bold())
             Text("Your Mac hits back.")
@@ -74,7 +75,7 @@ struct OnboardingView: View {
             Spacer()
             Image(systemName: "menubar.rectangle")
                 .font(.system(size: 48))
-                .foregroundStyle(.blue)
+                .foregroundStyle(SperixBrand.accent)
             Text("Lives in Your Menu Bar")
                 .font(.title2.bold())
             Text("SlapBack runs quietly in the menu bar. Click the hand icon to adjust volume, change sound packs, or pause detection.")
@@ -99,7 +100,7 @@ struct OnboardingView: View {
             Spacer()
             Image(systemName: detectedLiveSlap ? "checkmark.circle.fill" : "hand.point.up.left.fill")
                 .font(.system(size: 46))
-                .foregroundStyle(detectedLiveSlap ? .green : .orange)
+                .foregroundStyle(detectedLiveSlap ? SperixBrand.accent : SperixBrand.crimsonText)
             Text(detectedLiveSlap ? "Nice Slap!" : "Give It a Slap!")
                 .font(.title2.bold())
             Text("Tap next to your trackpad, or click Test Slap below to preview your sound and effects.")
@@ -123,11 +124,11 @@ struct OnboardingView: View {
                 Button("Test Slap") {
                     engine.simulateSlap(intensity: .medium)
                 }
-                .controlSize(.small)
+                .buttonStyle(SperixButtonStyle(role: .secondary, compact: true))
 
                 Label("Turn down if in public!", systemImage: "speaker.wave.3")
                     .font(.caption.bold())
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(SperixBrand.crimsonText)
             }
             Spacer()
         }

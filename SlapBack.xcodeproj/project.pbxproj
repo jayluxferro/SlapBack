@@ -39,6 +39,7 @@
 		FF000000000000D1 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000D2 /* KeychainStore.swift */; };
 		FF000000000000E1 /* WindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000E2 /* WindowManager.swift */; };
 		FF000000000000F1 /* SlapHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000F2 /* SlapHUD.swift */; };
+		FF000000000000F3 /* BrandTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF000000000000F4 /* BrandTheme.swift */; };
 		TT00000000000011 /* SlapBackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TT00000000000012 /* SlapBackTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -88,6 +89,7 @@
 		FF000000000000D2 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		FF000000000000E2 /* WindowManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManager.swift; sourceTree = "<group>"; };
 		FF000000000000F2 /* SlapHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlapHUD.swift; sourceTree = "<group>"; };
+		FF000000000000F4 /* BrandTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandTheme.swift; sourceTree = "<group>"; };
 		TT00000000000002 /* SlapBackTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SlapBackTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		TT00000000000012 /* SlapBackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlapBackTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -153,6 +155,7 @@
 				FF000000000000D2 /* KeychainStore.swift */,
 				FF000000000000E2 /* WindowManager.swift */,
 				FF000000000000F2 /* SlapHUD.swift */,
+				FF000000000000F4 /* BrandTheme.swift */,
 				AFDED4049E2141EB /* SlapBack.entitlements */,
 				CCCCCC0000000002 /* Resources/Sounds */,
 				FF000000000000B2 /* Resources/AppIcon.icns */,
@@ -295,6 +298,7 @@
 				FF000000000000D1 /* KeychainStore.swift in Sources */,
 				FF000000000000E1 /* WindowManager.swift in Sources */,
 				FF000000000000F1 /* SlapHUD.swift in Sources */,
+				FF000000000000F3 /* BrandTheme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -430,7 +434,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = 3Y37VQ6H2R;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -442,7 +446,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 2.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.slapback.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -458,7 +462,7 @@
 				CODE_SIGN_IDENTITY = "Developer ID Application";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = 3Y37VQ6H2R;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -470,7 +474,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 2.0.1;
 				OTHER_CODE_SIGN_FLAGS = "--timestamp";
 				PRODUCT_BUNDLE_IDENTIFIER = com.slapback.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -485,11 +489,11 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = 3Y37VQ6H2R;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 2.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.slapback.app.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -503,11 +507,11 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = 3Y37VQ6H2R;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 2.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.slapback.app.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;

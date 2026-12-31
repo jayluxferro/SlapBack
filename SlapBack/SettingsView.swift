@@ -41,6 +41,7 @@ struct SettingsView: View {
             .navigationTitle(selectedPage.rawValue)
         }
         .frame(minWidth: 580, idealWidth: 660, minHeight: 460, idealHeight: 540)
+        .tint(SperixBrand.accent)
     }
 
     @ViewBuilder
@@ -233,7 +234,7 @@ private struct SoundTab: View {
                                 } label: {
                                     HStack(spacing: 6) {
                                         Image(systemName: settings.bundledFile.isEmpty ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(settings.bundledFile.isEmpty ? .blue : .secondary)
+                                            .foregroundStyle(settings.bundledFile.isEmpty ? SperixBrand.accent : .secondary)
                                             .frame(width: 16)
                                         Text("Random (any from pack)")
                                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -257,7 +258,7 @@ private struct SoundTab: View {
                                             } label: {
                                                 HStack(spacing: 6) {
                                                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                                                        .foregroundStyle(isSelected ? .blue : .secondary)
+                                                        .foregroundStyle(isSelected ? SperixBrand.accent : .secondary)
                                                         .frame(width: 16)
                                                     Text(name)
                                                         .font(.caption)
@@ -363,7 +364,7 @@ private struct SoundTab: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: settings.bundledPack == name ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(settings.bundledPack == name ? .blue : .secondary)
+                        .foregroundStyle(settings.bundledPack == name ? SperixBrand.accent : .secondary)
                         .frame(width: 16)
                     Text(display)
                     Spacer()
@@ -391,7 +392,7 @@ private struct SoundTab: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: settings.customPack == name ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(settings.customPack == name ? .blue : .secondary)
+                        .foregroundStyle(settings.customPack == name ? SperixBrand.accent : .secondary)
                         .frame(width: 16)
                     Text(display)
                         .font(.caption)
@@ -600,13 +601,12 @@ private struct FunTab: View {
                                     if !engine.isRunning { engine.start() }
                                     challenge.retryLast()
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.small)
+                                .buttonStyle(SperixButtonStyle(role: .primary, compact: true))
 
                                 Button("All Challenges") {
                                     challenge.dismissResult()
                                 }
-                                .controlSize(.small)
+                                .buttonStyle(SperixButtonStyle(role: .secondary, compact: true))
                             }
                         }
                     } else {
@@ -623,7 +623,7 @@ private struct FunTab: View {
                                     if !engine.isRunning { engine.start() }
                                     challenge.start(challenge: ch)
                                 }
-                                .controlSize(.small)
+                                .buttonStyle(SperixButtonStyle(role: .primary, compact: true))
                             }
                         }
                     }
@@ -661,13 +661,12 @@ private struct FunTab: View {
                                 Button("Play (\(beatbox.patternLength) beats)") {
                                     beatbox.startPlayback()
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.small)
+                                .buttonStyle(SperixButtonStyle(role: .primary, compact: true))
 
                                 Button("Clear") {
                                     beatbox.clearPattern()
                                 }
-                                .controlSize(.small)
+                                .buttonStyle(SperixButtonStyle(role: .secondary, compact: true))
                             }
                         }
                     }
@@ -893,8 +892,7 @@ private struct AdvancedTab: View {
                                     recorder.recordedURL = nil
                                 }
                             }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
+                            .buttonStyle(SperixButtonStyle(role: .primary, compact: true))
                         }
                     }
                     if let error = recorder.error {

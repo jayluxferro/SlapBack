@@ -119,11 +119,11 @@ private struct SlapHUDView: View {
                 if let gesture = state.gestureLabel {
                     Text(gesture)
                         .font(.caption2.bold())
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(SperixBrand.accent)
                 } else if state.combo.tier != .none {
                     Text("\(state.combo.count)x \(state.combo.tier.rawValue)")
                         .font(.caption.bold())
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(SperixBrand.crimsonText)
                 }
             }
 
@@ -132,22 +132,22 @@ private struct SlapHUDView: View {
             if state.combo.count >= 2 {
                 Text("\(state.combo.count)x")
                     .font(.title3.bold().monospacedDigit())
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(SperixBrand.crimsonText)
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(width: 244, height: 52)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(accentColor.opacity(0.45), lineWidth: 1.5))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(accentColor.opacity(0.65), lineWidth: 1.5))
     }
 
     private var accentColor: Color {
         switch state.intensity {
-        case .light: return .yellow
-        case .medium: return .orange
-        case .hard: return .red
-        case .extreme: return .pink
+        case .light: return SperixBrand.accent
+        case .medium: return Color(nsColor: NSColor(srgbRed: 0x35 / 255.0, green: 0x6F / 255.0, blue: 0x9E / 255.0, alpha: 1.0))
+        case .hard: return SperixBrand.crimsonText
+        case .extreme: return SperixBrand.crimsonFill
         }
     }
 }

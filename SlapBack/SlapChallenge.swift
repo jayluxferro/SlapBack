@@ -48,7 +48,7 @@ final class SlapChallengeManager: ObservableObject {
     var progressText: String {
         guard let ch = activeChallenge else { return "" }
         if ch.targetSlaps > 0 && ch.targetCombo > 0 {
-            return "\(currentSlaps)/\(ch.targetSlaps) slaps · \(currentMaxCombo)x/\(ch.targetCombo)x combo"
+            return "\(currentSlaps)/\(ch.targetSlaps) slaps — \(currentMaxCombo)x/\(ch.targetCombo)x combo"
         } else if ch.targetSlaps > 0 {
             return "\(currentSlaps) / \(ch.targetSlaps) slaps"
         } else {

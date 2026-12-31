@@ -92,6 +92,7 @@ struct DebugVisualizerView: View {
         }
         .padding()
         .frame(minWidth: 440, minHeight: 380)
+        .tint(SperixBrand.accent)
         .onAppear { sampler.start(detector: engine.detector) }
         .onDisappear { sampler.stop() }
     }
