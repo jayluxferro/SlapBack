@@ -484,7 +484,7 @@ private struct FeedbackTab: View {
         VStack(alignment: .leading, spacing: 16) {
             GroupBox("Visual") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Toggle("Floating combo & intensity HUD", isOn: $settings.hudEnabled)
+                    Toggle("Dynamic Island / notch combo HUD", isOn: $settings.hudEnabled)
                         .onChange(of: settings.hudEnabled) { _, v in engine.applyHUD(v) }
                     Toggle("Screen border flash on slap", isOn: $settings.screenFlash)
                         .onChange(of: settings.screenFlash) { _, v in engine.applyScreenFlash(v) }

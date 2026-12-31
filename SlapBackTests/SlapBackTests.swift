@@ -281,4 +281,40 @@ final class SlapBackTests: XCTestCase {
         XCTAssertEqual(stats.allTimeSessions, 0)
         XCTAssertEqual(stats.allTimeHard, 0)
     }
+
+    // MARK: - Notch / Dynamic Island HUD Geometry Tests
+
+    func testNotchGeometryCentersAroundHardwareNotchAndFallback() {
+        // Simulated 14" MacBook Pro display (1512x982) with centered 186pt camera notch
+        let screenFrame = NSRect(x: 0, y: 0, width: 1512, height: 982)
+        let visibleFrame = NSRect(x: 0, y: 0, width: 1512, height: 944)
+        let auxLeft = NSRect(x: 0, y: 944, width: 663, height: 38)
+        let auxRight = NSRect(x: 849, y: 944, width: 663, height: 38)
+
+        let notched = NotchGeometry.compute(
+            screenFrame: screenFrame,
+            visibleFrame: visibleFrame,
+            safeTopInset: 38,
+            auxLeft: auxLeft,
+            auxRight: auxRight
+        )
+        XCTAssertTrue(notched.hasNotch)
+        XCTAssertEqual(notched.notchWidth, 186, accuracy: 0.5)
+        XCTAssertEqual(notched.notchHeight, 38, accuracy: 0.5)
+        XCTAssertEqual(notched.panelFrame.midX, 756, accuracy: 0.5, "HUD must be centered on exact notch center")
+        XCTAssertEqual(notched.panelFrame.maxY, screenFrame.maxY, accuracy: 0.5, "Notch HUD must sit flush with top screen bezel")
+
+        // Non-notched external monitor fallback
+        let flat = NotchGeometry.compute(
+            screenFrame: NSRect(x: 0, y: 0, width: 2560, height: 1440),
+            visibleFrame: NSRect(x: 0, y: 0, width: 2560, height: 1415),
+            safeTopInset: 0,
+            auxLeft: nil,
+            auxRight: nil
+        )
+        XCTAssertFalse(flat.hasNotch)
+        XCTAssertEqual(flat.notchWidth, 0)
+        XCTAssertEqual(flat.panelFrame.midX, 1280, accuracy: 0.5)
+        XCTAssertLessThan(flat.panelFrame.maxY, 1415)
+    }
 }

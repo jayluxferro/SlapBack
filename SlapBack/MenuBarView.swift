@@ -165,7 +165,7 @@ struct MenuBarView: View {
                     .onChange(of: settings.screenFlash) { _, v in engine.applyScreenFlash(v) }
                 Toggle("Confetti", isOn: $settings.confetti)
                     .onChange(of: settings.confetti) { _, v in engine.applyConfetti(v) }
-                Toggle("Floating HUD", isOn: $settings.hudEnabled)
+                Toggle("Dynamic Island HUD", isOn: $settings.hudEnabled)
                     .onChange(of: settings.hudEnabled) { _, v in engine.applyHUD(v) }
                 Toggle("Combo Announcer", isOn: $settings.comboAnnouncer)
                     .onChange(of: settings.comboAnnouncer) { _, v in engine.applyComboAnnouncer(v) }
