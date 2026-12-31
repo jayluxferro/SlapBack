@@ -31,6 +31,8 @@ struct SlapBackApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        terminateOtherInstances()
+
         Task { @MainActor in
             let engine = AppState.engine
             let settings = AppState.settings
@@ -41,6 +43,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 showOnboarding(engine: engine, settings: settings)
             } else {
                 engine.start()
+            }
+        }
+    }
+
+    /// Ensure only one SlapBack instance runs at a time so upgrades never trigger duplicate HUDs or audio.
+    private func terminateOtherInstances() {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        let bundleID = Bundle.main.bundleIdentifier ?? "com.slapback.app"
+        let currentPID = ProcessInfo.processInfo.processIdentifier
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+        for app in running where app.processIdentifier != currentPID {
+            if !app.terminate() {
+                app.forceTerminate()
             }
         }
     }

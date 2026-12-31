@@ -206,13 +206,21 @@ if [[ "$CONFIG" == "Release" ]]; then
     echo "-> Creating $PKG_PATH..."
     PKG_STAGING="$BUILD_DIR/pkg_staging"
     PKG_ROOT="$PKG_STAGING/root"
+    PKG_SCRIPTS="$PKG_STAGING/scripts"
     COMPONENT_PLIST="$PKG_STAGING/component.plist"
     COMPONENT_PKG="$PKG_STAGING/SlapBack-component.pkg"
     DIST_XML="$PKG_STAGING/distribution.xml"
 
     rm -rf "$PKG_STAGING"
-    mkdir -p "$PKG_ROOT"
+    mkdir -p "$PKG_ROOT" "$PKG_SCRIPTS"
     ditto "$APP_PATH" "$PKG_ROOT/SlapBack.app"
+
+    cat > "$PKG_SCRIPTS/preinstall" <<'EOF'
+#!/bin/sh
+/usr/bin/pkill -x SlapBack 2>/dev/null || true
+exit 0
+EOF
+    chmod +x "$PKG_SCRIPTS/preinstall"
 
     cat > "$COMPONENT_PLIST" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -237,6 +245,7 @@ EOF
 
     pkgbuild \
         --root "$PKG_ROOT" \
+        --scripts "$PKG_SCRIPTS" \
         --component-plist "$COMPONENT_PLIST" \
         --identifier "com.slapback.app" \
         --version "$VERSION" \
