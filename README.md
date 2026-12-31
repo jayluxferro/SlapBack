@@ -69,7 +69,7 @@ SlapBack activates and reads the MacBook's `AppleSPUHIDDevice` accelerometer via
 - **Custom** — Import `.zip` sound packs (select and preview any installed pack directly) or drop `.mp3`, `.wav`, `.aiff`, `.m4a`, `.caf` files into per-intensity folders (`Light`, `Medium`, `Hard`, `Extreme`), or record directly from your microphone with live timer & preview
 
 ### Visual Effects & HUD
-- **Dynamic Island / Notch HUD** — Non-activating obsidian overlay wrapped seamlessly around the MacBook camera notch (or centered top capsule on external monitors) displaying hit intensity, `g`-force, live impact bar, combo multiplier, and detected tap gestures
+- **Dynamic Island / Notch HUD** — Non-activating pitch-black (`#000000`) Dynamic Island fused seamlessly into the MacBook camera notch (or centered top pill on external monitors) with rotating conic energy rim, expanding shockwave halo, physical recoil jolt, live 5-bar seismic waveform, 16-segment G-force LED meter, combo countdown bar, and live challenge telemetry
 - **Screen Flash** — Multi-monitor colored border flash scaled by intensity (yellow to red)
 - **Confetti** — Multi-monitor particle burst on hard/extreme hits and 3x+ combos
 - **Impact Shockwave & Screen Shake** — Multi-monitor shockwave ripple overlay plus gentle window jolt on hard/extreme impacts

@@ -188,7 +188,7 @@ struct MenuBarView: View {
                 .buttonStyle(SperixButtonStyle(role: engine.isRunning ? .crimson : .primary, compact: true))
 
                 Button {
-                    engine.simulateSlap(intensity: .hard)
+                    engine.simulateSlap()
                 } label: {
                     Label("Test Slap", systemImage: "hand.tap")
                         .frame(maxWidth: .infinity)

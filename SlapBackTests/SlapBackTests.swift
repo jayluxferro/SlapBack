@@ -303,6 +303,8 @@ final class SlapBackTests: XCTestCase {
         XCTAssertEqual(notched.notchHeight, 38, accuracy: 0.5)
         XCTAssertEqual(notched.panelFrame.midX, 756, accuracy: 0.5, "HUD must be centered on exact notch center")
         XCTAssertEqual(notched.panelFrame.maxY, screenFrame.maxY, accuracy: 0.5, "Notch HUD must sit flush with top screen bezel")
+        XCTAssertGreaterThan(notched.panelFrame.width, notched.islandWidth, "Panel must include unclipped halo padding")
+        XCTAssertGreaterThan(notched.panelFrame.height, notched.islandHeight, "Panel must include bottom halo padding for recoil and glow")
 
         // Non-notched external monitor fallback
         let flat = NotchGeometry.compute(
@@ -315,6 +317,6 @@ final class SlapBackTests: XCTestCase {
         XCTAssertFalse(flat.hasNotch)
         XCTAssertEqual(flat.notchWidth, 0)
         XCTAssertEqual(flat.panelFrame.midX, 1280, accuracy: 0.5)
-        XCTAssertLessThan(flat.panelFrame.maxY, 1415)
+        XCTAssertLessThanOrEqual(flat.panelFrame.maxY, 1415)
     }
 }

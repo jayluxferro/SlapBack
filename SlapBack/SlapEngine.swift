@@ -188,10 +188,21 @@ final class SlapEngine: ObservableObject {
     }
 
     /// Trigger a simulated slap through the full audio/visual/haptic/script pipeline.
-    func simulateSlap(intensity: SlapIntensity = .hard) {
+    /// When `intensity` is nil, escalates smoothly with active combo count for lively previews.
+    func simulateSlap(intensity: SlapIntensity? = nil) {
+        let chosen: SlapIntensity
+        if let intensity {
+            chosen = intensity
+        } else {
+            switch combo.currentCombo.count {
+            case 0: chosen = .medium
+            case 1: chosen = .hard
+            default: chosen = .extreme
+            }
+        }
         let event = SlapEvent(
-            intensity: intensity,
-            magnitude: intensity.simulatedMagnitude,
+            intensity: chosen,
+            magnitude: chosen.simulatedMagnitude,
             timestamp: ProcessInfo.processInfo.systemUptime,
             isSimulated: true
         )
@@ -259,11 +270,15 @@ final class SlapEngine: ObservableObject {
         let comboState = combo.currentCombo
         let effectiveCombo = comboAnnouncerEnabled ? comboState : .none
 
+        let challengeHUDText: String? = challenge.isRunning
+            ? "\(challenge.progressText)  (\(String(format: "%.1fs", challenge.timeRemaining)))"
+            : nil
+
         sound.play(for: event, combo: effectiveCombo)
         flash.flash(intensity: event.intensity)
         confetti.trigger(intensity: event.intensity, comboCount: comboState.count)
         screenShake.shake(intensity: event.intensity)
-        hud.show(intensity: event.intensity, magnitude: event.magnitude, combo: comboState)
+        hud.show(intensity: event.intensity, magnitude: event.magnitude, combo: comboState, challengeStatus: challengeHUDText)
         haptic.trigger(intensity: event.intensity)
         actions.run(intensity: event.intensity, magnitude: event.magnitude, comboCount: comboState.count)
         idle.recordSlap()
